@@ -78,9 +78,9 @@ export function setNoteStyle(b: NoteBlock, style: NoteStyle): void {
 export const losesFormatting = (b: NoteBlock, style: NoteStyle): boolean =>
   style === 'code' && b.style !== 'code' && /<(h[1-3]|strong|b|em|i|u|s|ul|ol|li|blockquote|a|img|table|pre|code)\b/i.test(b.html);
 
-/** The style after this one when cycling: text, sticky, code, text … */
-export const nextStyle = (s: NoteStyle): NoteStyle => (s === 'text' ? 'sticky' : s === 'sticky' ? 'code' : 'text');
+/** The style after this one when cycling: text, note, text … (a code box can no longer be made, so it is left out; an old one goes to text). */
+export const nextStyle = (s: NoteStyle): NoteStyle => (s === 'text' ? 'sticky' : 'text');
 
-export const noteStyleLabel: Record<NoteStyle, string> = { text: 'Text', sticky: 'Sticky', code: 'Code' };
+export const noteStyleLabel: Record<NoteStyle, string> = { text: 'Text', sticky: 'Note', code: 'Code' };
 
 export const isNoteBlock = (b: Block): b is NoteBlock => b.type === 'note';

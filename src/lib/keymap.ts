@@ -2,22 +2,26 @@
  * The one-letter keys on a page (S for a sticky, M for the map…) and the rules for changing them (pure).
  * Ctrl, Alt and Shift combinations are fixed; only these plain letters can be rebound, one letter per action, no sharing.
  */
-export type KeyAction = 'sticky' | 'text' | 'checklist' | 'code' | 'table' | 'frame' | 'minimap' | 'hand';
+export type KeyAction = 'sticky' | 'text' | 'checklist' | 'table' | 'frame' | 'minimap' | 'hand' | 'draw' | 'rectangle' | 'ellipse' | 'arrow' | 'eraser';
 
 export const KEY_ACTIONS: { id: KeyAction; label: string }[] = [
-  { id: 'sticky', label: 'Sticky note' },
-  { id: 'text', label: 'Text box' },
+  { id: 'sticky', label: 'Note (sticky)' },
+  { id: 'text', label: 'Text' },
   { id: 'checklist', label: 'List' },
-  { id: 'code', label: 'Code box' },
   { id: 'table', label: 'Table' },
   { id: 'frame', label: 'Frame' },
   { id: 'minimap', label: 'Show or hide the map' },
   { id: 'hand', label: 'Hand tool (drag to pan)' },
+  { id: 'draw', label: 'Draw (pen)' },
+  { id: 'rectangle', label: 'Rectangle' },
+  { id: 'ellipse', label: 'Circle' },
+  { id: 'arrow', label: 'Arrow' },
+  { id: 'eraser', label: 'Erase' },
 ];
 
 export type Keymap = Record<KeyAction, string>;
 
-export const DEFAULT_KEYMAP: Keymap = { sticky: 'S', text: 'T', checklist: 'L', code: 'C', table: 'B', frame: 'F', minimap: 'M', hand: 'H' };
+export const DEFAULT_KEYMAP: Keymap = { sticky: 'S', text: 'T', checklist: 'L', table: 'B', frame: 'F', minimap: 'M', hand: 'H', draw: 'P', rectangle: 'R', ellipse: 'O', arrow: 'A', eraser: 'E' };
 
 const isLetter = (v: unknown): v is string => typeof v === 'string' && /^[A-Za-z]$/.test(v);
 

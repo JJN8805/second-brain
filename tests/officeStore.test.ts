@@ -2,9 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../src/store/ui', () => ({ toast: () => {}, openMenu: () => {}, useUi: { getState: () => ({}) } }));
 
-import { docBlock, pageApp, sheetBlock, slidesOf } from '../src/lib/office/app';
+import { docBlock, pageApp, scriptBlock, sheetBlock } from '../src/lib/office/app';
 import { formatCells, insertLines } from '../src/lib/office/sheetModel';
-import { addSlide, copySlide, createOfficePage, editSheet, gridOf, moveSlideBy, removeSlide, setDocSize, setFreeze, setSlide } from '../src/store/office';
+import { createOfficePage, editSheet, gridOf, setDocSize, setFreeze } from '../src/store/office';
 import { undo, useNotes } from '../src/store/notes';
 
 const page = (id: string) => useNotes.getState().pages[id];
@@ -19,11 +19,12 @@ describe('making Workspace pages', () => {
   it('each kind starts as an ordinary page with the right marked box, and no edges', () => {
     const d = createOfficePage('doc', 'doc-report')!;
     const s = createOfficePage('sheet', 'sheet-budget')!;
-    const p = createOfficePage('slides', 'slides-pitch')!;
-    expect([pageApp(d), pageApp(s), pageApp(p)]).toEqual(['doc', 'sheet', 'slides']);
+    const p = createOfficePage('script', 'script-screenplay')!;
+    expect([pageApp(d), pageApp(s), pageApp(p)]).toEqual(['doc', 'sheet', 'doc']); // a script is written as a document
     expect([d.sheet, s.sheet, p.sheet]).toEqual([null, null, null]);
     expect(docBlock(d.blocks)!.html).toContain('Summary');
-    expect(slidesOf(p.blocks).length).toBeGreaterThan(3);
+    expect(docBlock(p.blocks)!.html).toContain('<h2>');
+    expect(scriptBlock(p.blocks)).toBeUndefined();
     expect(d.title).toBe('Report');
   });
   it('a starter of another kind is refused, a missing one gives that kind\'s first', () => {
@@ -63,35 +64,6 @@ describe('a document page', () => {
     const d = createOfficePage('doc', 'doc-blank')!;
     setDocSize(d.id, 'a4');
     expect(docBlock(page(d.id).blocks)).toMatchObject({ w: 794, doc: { page: true, size: 'a4' } });
-  });
-});
-
-describe('a presentation page', () => {
-  it('adds, copies, moves and deletes slides, each one undo step', () => {
-    const p = createOfficePage('slides', 'slides-blank')!;
-    expect(slidesOf(page(p.id).blocks)).toHaveLength(1);
-    const second = addSlide(p.id, 'content')!;
-    expect(slidesOf(page(p.id).blocks).map((s) => s.id)[1]).toBe(second);
-    const copy = copySlide(p.id, second)!;
-    expect(slidesOf(page(p.id).blocks)).toHaveLength(3);
-    moveSlideBy(p.id, copy, -1);
-    expect(slidesOf(page(p.id).blocks).map((s) => s.id)[1]).toBe(copy);
-    removeSlide(p.id, copy);
-    expect(slidesOf(page(p.id).blocks)).toHaveLength(2);
-    undo(p.id);
-    expect(slidesOf(page(p.id).blocks)).toHaveLength(3);
-  });
-  it('keeps speaker notes and background on the slide', () => {
-    const p = createOfficePage('slides', 'slides-blank')!;
-    const id = slidesOf(page(p.id).blocks)[0].id;
-    setSlide(p.id, id, { notes: 'hello', bg: 'blue' });
-    expect(slidesOf(page(p.id).blocks)[0].slide).toEqual({ notes: 'hello', bg: 'blue' });
-  });
-  it('removing the only slide does nothing, and no undo step is made', () => {
-    const p = createOfficePage('slides', 'slides-blank')!;
-    const before = page(p.id).blocks;
-    removeSlide(p.id, slidesOf(before)[0].id);
-    expect(page(p.id).blocks).toBe(before);
   });
 });
 

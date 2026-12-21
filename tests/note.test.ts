@@ -107,6 +107,6 @@ describe('changing several notes at once', () => {
   });
   it('cycles text, sticky, code, text', async () => {
     const { nextStyle } = await import('../src/lib/note');
-    expect(['text', 'sticky', 'code'].map((s) => nextStyle(s as 'text'))).toEqual(['sticky', 'code', 'text']);
+    expect(['text', 'sticky', 'code'].map((s) => nextStyle(s as 'text'))).toEqual(['sticky', 'text', 'text']);
   });
 });

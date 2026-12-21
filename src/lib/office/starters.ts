@@ -2,12 +2,12 @@
  * The ways to start a Workspace page (pure): blank, or from a ready-made starter. Each builds the boxes of a new page; the ids come
  * from `prefix`, so the same starter built twice gives the same ids (the Workspace uses that to ship them as templates too).
  */
-import type { Block, CellFormat, NoteColor, TableBlock, NoteBlock } from '../../types';
+import type { CellFormat, NoteColor, TableBlock, NoteBlock } from '../../types';
 import { builder, type Built } from '../templateKit';
-import { slideBlocks, type OfficeApp, type SlideLayout, type SlideText, SLIDE_GAP, SLIDE_H } from './app';
+import type { OfficeApp } from './app';
 import { ensureSize } from './sheetModel';
 import { cellName } from './formula';
-import { SCRIPT_STARTERS, starterText, type ScriptStarter } from '../script/starters';
+import { SCRIPT_STARTERS } from '../script/starters';
 
 export interface Starter {
   id: string;
@@ -111,26 +111,8 @@ function gradebook(prefix: string): Built {
   return sheetPage(prefix, 'Gradebook', rows, fmt, { '0': 140 }, 1);
 }
 
-/* ---------------- presentations ---------------- */
-
-function deck(prefix: string, title: string, slides: [SlideLayout, SlideText][]): Built {
-  const b = builder(prefix);
-  slides.forEach(([layout, text], i) => {
-    for (const blk of slideBlocks(layout, { x: 0, y: i * (SLIDE_H + SLIDE_GAP) }, b.id, text)) {
-      b.blocks.push({ ...blk, z: b.blocks.length + 1 } as Block);
-    }
-  });
-  return { title, blocks: b.blocks, arrows: [] };
-}
-
-function scriptPage(prefix: string, s: ScriptStarter): Built {
-  const b = builder(prefix);
-  b.add({ type: 'note', style: 'code', x: 0, y: 0, w: 640, h: 600, html: '', code: starterText(s), script: { page: true, format: s.format } } as never);
-  return { title: s.doc().meta.find(([k]) => k === 'Title')?.[1] || s.title, blocks: b.blocks, arrows: [] };
-}
-
 export const STARTERS: Starter[] = [
-  ...SCRIPT_STARTERS.map((s): Starter => ({ id: s.id, app: 'script', title: s.title, description: s.description, build: (p) => scriptPage(p, s) })),
+  ...SCRIPT_STARTERS.map((s): Starter => ({ id: s.id, app: 'script', title: s.title, description: s.description, build: (p) => docPage(p, s.pageTitle, s.html) })),
   { id: 'doc-blank', app: 'doc', title: 'Blank document', description: 'An empty page to write on.', build: (p) => docPage(p, 'Untitled document', BLANK_DOC) },
   { id: 'doc-report', app: 'doc', title: 'Report', description: 'Summary, findings and recommendations.', build: (p) => docPage(p, 'Report', REPORT) },
   { id: 'doc-letter', app: 'doc', title: 'Letter', description: 'A formal letter with the usual layout.', build: (p) => docPage(p, 'Letter', LETTER) },
@@ -139,35 +121,6 @@ export const STARTERS: Starter[] = [
   { id: 'sheet-budget', app: 'sheet', title: 'Monthly budget', description: 'Planned against actual, with totals.', build: budget },
   { id: 'sheet-tracker', app: 'sheet', title: 'Task tracker', description: 'Tasks, owners and a live count of what is done.', build: tracker },
   { id: 'sheet-gradebook', app: 'sheet', title: 'Gradebook', description: 'Marks, averages and letter grades.', build: gradebook },
-  { id: 'slides-blank', app: 'slides', title: 'Blank presentation', description: 'One title slide to begin with.', build: (p) => deck(p, 'Untitled presentation', [['title', { title: 'Presentation title', lines: ['Your name · Date'] }]]) },
-  {
-    id: 'slides-pitch',
-    app: 'slides',
-    title: 'Pitch',
-    description: 'Problem, solution, how it works and the ask.',
-    build: (p) =>
-      deck(p, 'Pitch', [
-        ['title', { title: 'Your idea in a few words', lines: ['A one-line promise'] }],
-        ['content', { title: 'The problem', lines: ['Who has it', 'How they cope today', 'What that costs them'] }],
-        ['two', { title: 'Our answer', lines: ['What it is', 'What makes it different', 'Who it is for', 'How it feels to use'] }],
-        ['content', { title: 'How it works', lines: ['Step one', 'Step two', 'Step three'] }],
-        ['section', { title: 'What we ask for', lines: ['A decision, a date and a next step'] }],
-      ]),
-  },
-  {
-    id: 'slides-lesson',
-    app: 'slides',
-    title: 'Lesson',
-    description: 'Goals, ideas, an activity and a recap.',
-    build: (p) =>
-      deck(p, 'Lesson', [
-        ['title', { title: 'Lesson title', lines: ['Subject · Class · Date'] }],
-        ['content', { title: 'By the end you will…', lines: ['Know …', 'Be able to …', 'Understand why …'] }],
-        ['two', { title: 'The key ideas', lines: ['Idea one', 'Idea two', 'Example one', 'Example two'] }],
-        ['section', { title: 'Your turn', lines: ['What to do, and for how long'] }],
-        ['content', { title: 'Recap', lines: ['What we covered', 'What to remember', 'What comes next'] }],
-      ]),
-  },
 ];
 
 export const starterById = (id: string) => STARTERS.find((s) => s.id === id);

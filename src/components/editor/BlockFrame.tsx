@@ -144,7 +144,7 @@ function BlockBar({ block }: { block: NonFrameBlock }) {
           e.stopPropagation();
           openMenu(e.currentTarget, [
             { heading: 'Note style' },
-            ...NOTE_STYLES.map((st: NoteStyle) => ({
+            ...NOTE_STYLES.filter((st) => st !== 'code' || block.style === 'code').map((st: NoteStyle) => ({
               label: noteStyleLabel[st],
               check: block.style === st,
               action: () => void changeNoteStyle(pageId, [block.id], st),

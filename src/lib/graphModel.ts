@@ -18,7 +18,7 @@ export interface GNode {
   links: number;
   /** The group a page is in, or null (cards and tags have none). */
   groupId: string | null;
-  /** A Workspace page's kind, so documents, spreadsheets and presentations can look different. */
+  /** A Workspace page's kind, so documents and spreadsheets can look different. */
   app: OfficeApp | null;
 }
 

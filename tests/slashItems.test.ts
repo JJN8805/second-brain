@@ -10,10 +10,10 @@ describe('the "/" insert menu filter', () => {
   it('finds a box by another name people use', () => {
     expect(filterSlash('todo')[0].type).toBe('checklist');
     expect(filterSlash('post-it')[0].type).toBe('sticky');
-    expect(filterSlash('json')[0].type).toBe('code');
+    expect(filterSlash('json')).toEqual([]); // code boxes can no longer be added
   });
   it('ignores case and spaces around the text, and finds nothing for nonsense', () => {
-    expect(filterSlash('  CODE ')[0].type).toBe('code');
+    expect(filterSlash('  TABLE ')[0].type).toBe('table');
     expect(filterSlash('zzzz')).toEqual([]);
   });
   it('offers every box type once', () => expect(new Set(SLASH_ITEMS.map((i) => i.type)).size).toBe(SLASH_ITEMS.length));

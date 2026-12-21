@@ -31,10 +31,6 @@ page.on('pageerror', (e) => errors.push(`exception: ${e.message}`));
 async function addSticky(page) {
   await page.click('.tools .tool:has-text("Note")');
   await page.waitForTimeout(250);
-  await page.locator('.world > .block.sel button[aria-label="Note style"]').click();
-  await page.click('.menu >> text=Sticky');
-  await page.waitForTimeout(250);
-  await page.locator('.world > .block.sel .ProseMirror').first().dblclick();
   await page.waitForTimeout(300);
 }
 
@@ -78,7 +74,7 @@ check('the box shows a link badge', (await page.locator('.world > .block .link-b
 
 // follow it
 await page.locator('.world > .block .link-badge').first().click();
-await page.click('.menu >> text=Target › Sticky');
+await page.click('.menu >> text=Target › Note');
 await page.waitForFunction(() => location.hash.includes('/page/') && document.querySelector('.world > .block.sel'));
 check('following opens Target with the box selected', (await page.locator('.world > .block.sel').count()) === 1);
 await page.waitForSelector('.ed-backlinks');
@@ -134,7 +130,7 @@ for (let i = 0; i < 40 && (await screen()).alpha > 0.002; i++) await page.waitFo
 const line = (await screen()).edges.find((e) => e.kind === 'box');
 await page.mouse.click(line.x, line.y);
 await page.waitForSelector('.graph-edge-info', { timeout: 3000 }).catch(() => {});
-check('clicking a line says which boxes it joins', (await page.locator('.graph-edge-info li').count()) === 1 && (await page.locator('.graph-edge-info').innerText()).includes('Sticky'));
+check('clicking a line says which boxes it joins', (await page.locator('.graph-edge-info li').count()) === 1 && (await page.locator('.graph-edge-info').innerText()).includes('Note'));
 await page.selectOption('select[aria-label="Only this tag"]', { index: 0 });
 check('the group and tag filters are there', (await page.locator('select[aria-label="Only this group"]').count()) === 1 && (await page.locator('select[aria-label="Only this tag"]').count()) === 1);
 

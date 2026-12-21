@@ -10,11 +10,10 @@ export interface SlashItem {
 
 export const SLASH_ITEMS: SlashItem[] = [
   { type: 'text', label: 'Text', hint: 'Plain writing, any size', words: ['paragraph', 'note', 'write', 'heading', 'title'] },
-  { type: 'sticky', label: 'Sticky note', hint: 'A coloured note', words: ['post-it', 'postit', 'idea', 'memo'] },
+  { type: 'sticky', label: 'Note', hint: 'A coloured note', words: ['sticky', 'post-it', 'postit', 'idea', 'memo'] },
   { type: 'checklist', label: 'To-do list', hint: 'Boxes you can tick', words: ['checklist', 'todo', 'to-do', 'tasks', 'check'] },
-  { type: 'code', label: 'Code', hint: 'Monospaced, keeps spacing', words: ['snippet', 'programming', 'json', 'script'] },
   { type: 'table', label: 'Table', hint: 'Rows and columns', words: ['grid', 'spreadsheet', 'rows', 'columns'] },
-  { type: 'frame', label: 'Frame', hint: 'A labelled area that holds boxes', words: ['group', 'section', 'container', 'board', 'slide'] },
+  { type: 'frame', label: 'Frame', hint: 'A labelled area that holds boxes', words: ['group', 'section', 'container', 'board'] },
 ];
 
 /**

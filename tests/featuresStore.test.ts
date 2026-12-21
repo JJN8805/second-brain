@@ -66,9 +66,9 @@ describe('the stored feature choice', () => {
       expect(useAddons.getState().enabled.includes('office')).toBe(p.workspace);
       expect(currentProfile()).toBe(p.id);
     }
-    await applyProfile('documents', s);
+    await applyProfile('office', s);
     expect(featureOn('sheet')).toBe(true);
-    expect(featureOn('slides')).toBe(false);
+    expect(featureOn('script')).toBe(false);
     expect(featureOn('canvas')).toBe(false);
     expect(JSON.parse(s.data.get('addons.enabled')!)).toEqual(['office']);
   });

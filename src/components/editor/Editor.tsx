@@ -49,12 +49,16 @@ import { ask, dismissToastsOwnedBy, openMenu, toast } from '../../store/ui';
 import { setMinimap, usePrefs } from '../../store/prefs';
 import { EXPORT_ITEMS } from '../../export/export';
 import { groupTree } from '../../lib/groups';
-import { Icon } from '../ui/Icon';
+import { Icon, type IconName } from '../ui/Icon';
 import { Canvas } from './Canvas';
 import { HistoryPanel } from './HistoryPanel';
 import { openNav } from '../../store/nav';
 import { DrawOverlay } from './DrawOverlay';
-import { closeDraw, toggleDraw, useDraw } from '../../store/draw';
+import { closeDraw, pickTool, useDraw } from '../../store/draw';
+import type { DrawToolId } from '../../lib/drawTools';
+import { ToolPanel } from './ToolPanel';
+import { AddPanel } from './AddPanel';
+import { addKindFor, chooseAdd, closeAddTool, extraFor, openAddTool } from '../../store/addTool';
 import { openTidy } from '../../store/tidy';
 import { liveDrawing } from '../../lib/drawing';
 import { SlashMenu } from './SlashMenu';
@@ -92,6 +96,7 @@ export function Editor({ pageId, variant = 'page' }: { pageId: string; variant?:
     return () => {
       void flushPage(pageId);
       closeDraw();
+      closeAddTool();
       resetCanvas();
       dismissToastsOwnedBy(pageId); // an Undo for this page must not stay on screen after leaving it
     };
@@ -148,6 +153,8 @@ export function Editor({ pageId, variant = 'page' }: { pageId: string; variant?:
             <Canvas pageId={pageId} />
             <DrawOverlay pageId={pageId} />
             <AddToolbar pageId={pageId} />
+            <ToolPanel />
+            <AddPanel pageId={pageId} />
             <FormatBar pageId={pageId} insert />
             <ZoomControls />
             <SlashMenu pageId={pageId} />
@@ -616,8 +623,12 @@ function TagEditor({ pageId }: { pageId: string }) {
 
 /* ---------------- Toolbars ---------------- */
 
+/** The add tools that sit on the rail; the others are in its "More" menu. */
+const RAIL_DIRECT: AddKind[] = ['text', 'sticky', 'checklist', 'table', 'frame'];
+
 const TOOLS: { type: AddKind; label: string; feature?: FeatureId }[] = [
-  { type: 'text', label: 'Note' },
+  { type: 'text', label: 'Text' },
+  { type: 'sticky', label: 'Note' },
   { type: 'image', feature: 'media', label: 'Image' },
   { type: 'audio', feature: 'media', label: 'Audio' },
   { type: 'pdf', feature: 'media', label: 'PDF' },
@@ -706,56 +717,99 @@ function AddToolbar({ pageId }: { pageId: string }) {
       pdfRef.current?.click();
       return;
     }
-    const spot = type === 'frame' ? api.visibleSpot(360, 240) : type === 'sticky' ? api.visibleSpot(STICKY_SIZE, STICKY_SIZE) : api.visibleSpot(type === 'code' ? 432 : 300, 80);
+    // The four tools on the rail add what their own options box says (kind, colour, size); anything else adds its plain default.
+    const railTool = type === 'text' || type === 'sticky' || type === 'checklist' || type === 'table' || type === 'frame' ? type : null;
+    const kind: AddKind = railTool ? addKindFor(railTool) : type;
+    const spot = kind === 'frame' ? api.visibleSpot(360, 240) : kind === 'sticky' ? api.visibleSpot(STICKY_SIZE, STICKY_SIZE) : api.visibleSpot(300, 80);
     let id = '';
     flushSync(() => {
-      id = addBlock(pageId, type, spot);
-      if (type === 'text') freshText.add(id);
+      id = addBlock(pageId, kind, spot, railTool ? extraFor(railTool) : {});
+      if (kind === 'text') freshText.add(id);
       setSelected([id]);
     });
-    if (type !== 'frame') api.focusBlock(id);
+    if (railTool) chooseAdd(railTool, pageId, id);
+    if (kind !== 'frame') api.focusBlock(id);
   };
   const selectMode = useCanvas((s) => s.selectMode);
-  const drawing = useDraw((s) => s.open);
+  const drawTool = useDraw((s) => (s.open ? s.tool : 'select'));
+  const keys = usePrefs((s) => s.keymap);
+  const brush = useDraw((s) => s.brush);
+  const shape = useDraw((s) => s.shape);
   const disabledFeatures = useFeatures((s) => s.disabled);
+  const draws = isFeatureOn(disabledFeatures, 'drawing');
+  const adds = TOOLS.filter((t) => !t.feature || isFeatureOn(disabledFeatures, t.feature));
+  // The things you add on the rail itself; the rest wait behind "More" so the rail stays short.
+  const direct = adds.filter((t) => RAIL_DIRECT.includes(t.type));
+  const more = adds.filter((t) => !RAIL_DIRECT.includes(t.type));
+  const openMore = (anchor: HTMLElement) =>
+    openMenu(anchor, [
+      ...more.map((t): MenuItem => ({ label: t.label === 'Image' ? 'Picture or video' : t.label, icon: t.type as IconName, action: () => add(t.type, anchor) })),
+      ...(canRecord() && isFeatureOn(disabledFeatures, 'media') && recSeconds === null ? [{ label: 'Record audio', icon: 'mic' as IconName, action: () => void toggleRecord() }] : []),
+    ]);
+  const hasMore = more.length > 0 || (canRecord() && isFeatureOn(disabledFeatures, 'media'));
+  const inHand = (ids: DrawToolId[]) => ids.includes(drawTool);
   return (
-    <div className="tools" role="toolbar" aria-label="Add to page">
+    <div className="tools rail" role="toolbar" aria-label="Tools">
+      <button className={'tool' + (drawTool === 'select' && !selectMode ? ' on' : '')} aria-pressed={drawTool === 'select' && !selectMode} title="Select, move and type in the boxes on the page" onClick={() => { setSelectMode(false); pickTool('select'); openAddTool('select'); }}>
+        <Icon name="pointer" />
+        Select
+      </button>
       <button
         className={'tool touch-only' + (selectMode ? ' on' : '')}
         aria-pressed={selectMode}
         title="Select several boxes"
-        onClick={() => setSelectMode(!selectMode)}
+        onClick={() => { pickTool('select'); setSelectMode(!selectMode); }}
       >
         <Icon name="select" />
-        Select
+        Several
       </button>
-      {TOOLS.filter((t) => !t.feature || isFeatureOn(disabledFeatures, t.feature)).map((t) => (
-        <button key={t.type} className="tool" title={t.type === 'text' ? 'Add a note: its bar switches it between Text, Sticky and Code (S adds a sticky, C a code note)' : `Add ${t.label.toLowerCase()}`} onClick={(e) => add(t.type, e.currentTarget)}>
+      <span className="tool-sep" aria-hidden="true" />
+      {direct.map((t) => (
+        <button key={t.type} className="tool" title={t.type === 'text' ? `Add a text box (${keys.text})` : t.type === 'sticky' ? `Add a note, a small coloured sticky (${keys.sticky})` : `Add ${t.label.toLowerCase()}`} onClick={(e) => add(t.type, e.currentTarget)}>
           <Icon name={t.type} />
           {t.label}
         </button>
       ))}
-      {canRecord() && isFeatureOn(disabledFeatures, 'media') && (
-        <button
-          className={'tool' + (recSeconds !== null ? ' on' : '')}
-          aria-pressed={recSeconds !== null}
-          title={recSeconds !== null ? 'Stop recording and add it to the page' : 'Record audio from the microphone'}
-          onClick={() => void toggleRecord()}
-        >
+      {recSeconds !== null && (
+        <button className="tool on" aria-pressed title="Stop recording and add it to the page" onClick={() => void toggleRecord()}>
           <Icon name="mic" />
-          {recSeconds !== null ? `Stop ${formatDuration(recSeconds)}` : 'Record'}
+          {`Stop ${formatDuration(recSeconds)}`}
         </button>
       )}
-      {isFeatureOn(disabledFeatures, 'drawing') && (
-        <button
-          className={'tool' + (drawing ? ' on' : '')}
-          aria-pressed={drawing}
-          title="Draw on the page, among the boxes"
-          onClick={toggleDraw}
-        >
-          <Icon name="draw" />
-          Draw
+      {hasMore && (
+        <button className="tool" aria-haspopup="menu" title="Picture, audio, PDF, card, recording" onClick={(e) => openMore(e.currentTarget)}>
+          <Icon name="more" />
+          More
         </button>
+      )}
+      {draws && (
+        <>
+          <span className="tool-sep" aria-hidden="true" />
+          <button className={'tool' + (inHand(['pencil', 'pen', 'marker', 'highlighter']) ? ' on' : '')} aria-pressed={inHand(['pencil', 'pen', 'marker', 'highlighter'])} title={`Draw freehand: pencil, pen, marker, highlighter (${keys.draw})`} onClick={() => pickTool(brush)}>
+            <Icon name="draw" />
+            Draw
+          </button>
+          <button className={'tool' + (inHand(['rectangle', 'ellipse', 'diamond', 'line', 'arrow']) ? ' on' : '')} aria-pressed={inHand(['rectangle', 'ellipse', 'diamond', 'line', 'arrow'])} title={`Shapes, lines and arrows (${keys.rectangle} rectangle, ${keys.ellipse} circle, ${keys.arrow} arrow)`} onClick={() => pickTool(shape)}>
+            <Icon name="shapes" />
+            Shapes
+          </button>
+          <button className={'tool' + (drawTool === 'sticker' ? ' on' : '')} aria-pressed={drawTool === 'sticker'} title="Stickers to stamp on the page" onClick={() => pickTool('sticker')}>
+            <Icon name="smile" />
+            Stickers
+          </button>
+          <button className={'tool' + (drawTool === 'fill' ? ' on' : '')} aria-pressed={drawTool === 'fill'} title="Fill shapes with colour" onClick={() => pickTool('fill')}>
+            <Icon name="bucket" />
+            Fill
+          </button>
+          <button className={'tool' + (drawTool === 'eraser' ? ' on' : '')} aria-pressed={drawTool === 'eraser'} title={`Rub out what you drew (${keys.eraser})`} onClick={() => pickTool('eraser')}>
+            <Icon name="eraser" />
+            Erase
+          </button>
+          <button className={'tool' + (drawTool === 'pick' ? ' on' : '')} aria-pressed={drawTool === 'pick'} title="Select what you drew, to move it or change its colour and size" onClick={() => pickTool('pick')}>
+            <Icon name="move" />
+            Adjust
+          </button>
+        </>
       )}
       <input
         ref={fileRef}

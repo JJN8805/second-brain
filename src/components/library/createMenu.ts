@@ -21,7 +21,6 @@ import { quickCaptureFlow } from './workspaceMenu';
 const STUDIO: { app: OfficeApp; starter: string; icon: IconName }[] = [
   { app: 'doc', starter: 'doc-blank', icon: 'edit' },
   { app: 'sheet', starter: 'sheet-blank', icon: 'table' },
-  { app: 'slides', starter: 'slides-blank', icon: 'frame' },
   { app: 'script', starter: 'script-screenplay', icon: 'book' },
 ];
 

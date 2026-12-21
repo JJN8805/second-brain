@@ -21,11 +21,11 @@ export interface CardPictureSource {
   Dialog: ComponentType<{ cardLabel: string; onPick: (file: File) => void; onClose: () => void }>;
 }
 
-/** What an add-on shows for a page of its own kind (a Workspace document, spreadsheet or presentation). */
+/** What an add-on shows for a page of its own kind (a Workspace document or spreadsheet). */
 export interface PageAppView {
   /** Replaces the canvas and its tools. */
   Screen?: ComponentType<{ pageId: string }>;
-  /** Added beside the canvas, which stays (a presentation's slide list, say). */
+  /** Added beside the canvas, which stays (a side list, say). */
   Extras?: ComponentType<{ pageId: string }>;
 }
 

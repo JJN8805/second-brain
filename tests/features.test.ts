@@ -21,11 +21,11 @@ describe('feature switches', () => {
   it('the profiles are what they say', () => {
     const by = (id: string) => PROFILES.find((p) => p.id === id)!;
     expect(by('everything').off).toEqual([]);
-    for (const id of ['office', 'documents']) for (const f of ['canvas', 'journal', 'cards', 'groups', 'tags', 'templates', 'links', 'graph', 'space', 'media', 'drawing', 'widgets', 'sync']) expect(by(id).off, `${id} ${f}`).toContain(f);
+    for (const id of ['office']) for (const f of ['canvas', 'journal', 'cards', 'groups', 'tags', 'templates', 'links', 'graph', 'space', 'media', 'drawing', 'widgets', 'sync']) expect(by(id).off, `${id} ${f}`).toContain(f);
     expect(by('office').off).not.toContain('doc');
     expect(by('office').off).not.toContain('sheet');
-    expect(by('office').off).not.toContain('slides');
-    expect(by('documents').off).toContain('slides');
+    expect(PROFILES.map((p) => p.id)).toEqual(['everything', 'office', 'notes']);
+    expect(FEATURES.some((f) => (f.id as string) === 'slides')).toBe(false);
     expect(by('notes').workspace).toBe(false);
   });
   it('recognises a profile from the switches, and calls anything else custom', () => {
@@ -33,13 +33,13 @@ describe('feature switches', () => {
     expect(profileOf(PROFILES[1].off, true)).toBe('office');
     expect(profileOf(PROFILES[1].off, false)).toBe('custom');
     expect(profileOf(['journal'], true)).toBe('custom');
-    expect(profileOf(['doc', 'sheet', 'slides', 'script'], false)).toBe('notes');
+    expect(profileOf(['doc', 'sheet', 'script'], false)).toBe('notes');
   });
-  it('Workspace needs at least one of its four kinds', () => {
+  it('Workspace needs at least one of its three kinds', () => {
     expect(workspaceOn([])).toBe(true);
     expect(workspaceOn(['doc', 'sheet'])).toBe(true);
-    expect(workspaceOn(['doc', 'sheet', 'slides'])).toBe(true); // scripts are still on
-    expect(workspaceOn(['doc', 'sheet', 'slides', 'script'])).toBe(false);
+    expect(workspaceOn(['doc', 'sheet'])).toBe(true); // scripts are still on
+    expect(workspaceOn(['doc', 'sheet', 'script'])).toBe(false);
   });
   it('a build can ship a profile; an unknown or empty one means everything', () => {
     expect(buildProfile('office').id).toBe('office');
@@ -55,7 +55,7 @@ describe('the Archive feature', () => {
     expect(f!.section).toBe('Pages');
     const by = (id: string) => PROFILES.find((p) => p.id === id)!;
     for (const id of ['everything', 'notes']) expect(by(id).off).not.toContain('archive');
-    for (const id of ['office', 'documents']) expect(by(id).off).toContain('archive');
+    for (const id of ['office']) expect(by(id).off).toContain('archive');
   });
   it('can be switched off', () => {
     expect(isFeatureOn(['archive'], 'archive')).toBe(false);

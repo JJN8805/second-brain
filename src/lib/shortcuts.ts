@@ -15,15 +15,14 @@ export function shortcutGroups(k: Keymap = DEFAULT_KEYMAP): ShortcutGroup[] {
   {
     title: 'Add',
     rows: [
-      [k.sticky, 'Sticky note (at the pointer)'],
+      [k.sticky, 'Note, a sticky (at the pointer)'],
       [k.text, 'Text box'],
       [k.checklist, 'List (checklist)'],
-      [k.code, 'Code box'],
       [k.table, 'Table'],
       [k.frame, 'Frame'],
       ['/', 'Insert menu at the pointer: type to filter, Enter adds'],
       ['Double-click', 'Text box where you click'],
-      ['Tab', 'New sticky joined by an arrow to the selected box'],
+      ['Tab', 'New note joined by an arrow to the selected box'],
     ],
   },
   {
@@ -39,7 +38,7 @@ export function shortcutGroups(k: Keymap = DEFAULT_KEYMAP): ShortcutGroup[] {
       [`${M} + drag`, 'Drag a copy and leave the original'],
       ['Delete', 'Delete (Undo appears right away)'],
       [`${M} + Shift + L`, 'Lock or unlock the selected boxes'],
-      [`${ALT} + N`, 'Switch the selected notes to the next style (text, sticky, code)'],
+      [`${ALT} + N`, 'Switch the selected notes to the other style (text, note)'],
       ['Right-click', 'Menu for the box or the page'],
       [`${M} + Z / ${M} + Shift + Z`, 'Undo / redo'],
       ['Arrow keys (Shift = 1 px)', 'Nudge by 8 px'],
@@ -66,6 +65,15 @@ export function shortcutGroups(k: Keymap = DEFAULT_KEYMAP): ShortcutGroup[] {
       ['Shift + 2', 'Zoom to the selected boxes'],
       [k.minimap, 'Show or hide the map in the corner'],
       [k.hand, 'Hand tool: drag to pan until you press it again or Esc'],
+    ],
+  },
+  {
+    title: 'Drawing',
+    rows: [
+      [k.draw, 'Draw with the pen (Select on the strip leaves drawing)'],
+      [`${k.rectangle}  /  ${k.ellipse}  /  ${k.arrow}`, 'Rectangle  /  circle  /  arrow'],
+      [k.eraser, 'Erase'],
+      ['Hold Shift while drawing a shape', 'Keep it square or round; a line snaps to straight angles'],
     ],
   },
   {

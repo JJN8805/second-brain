@@ -6,7 +6,9 @@ import { addImages, imageFiles } from '../../../store/images';
 import { deleteWithUndo } from '../actions';
 import { setHand, setSelected, setSelectedArrow, useCanvas, type Point } from '../../../store/canvas';
 import { useUi } from '../../../store/ui';
-import { useDraw } from '../../../store/draw';
+import { pickTool, useDraw } from '../../../store/draw';
+import { featureOn } from '../../../store/features';
+import type { DrawToolId } from '../../../lib/drawTools';
 import { STICKY_SIZE } from '../../../lib/colors';
 import { actionFor } from '../../../lib/keymap';
 import { isActivatable, isEditableTarget, isTextEntry, modKey, sanitizeHtml, textToHtml } from '../../../lib/util';
@@ -16,7 +18,6 @@ import { branchFrom, quickAdd, selectableIds } from '../actions';
 import { openShortcuts } from '../../../store/shortcutsUi';
 import { openSlash } from '../../../store/slash';
 import { toggleFocusMode } from '../../../store/focusMode';
-import { featureOn } from '../../../store/features';
 import { setMinimap, usePrefs } from '../../../store/prefs';
 import type { AlignMode } from '../../../lib/arrange';
 
@@ -188,10 +189,18 @@ export function useCanvasKeyboard(deps: KeyboardDeps) {
         setHand(!useCanvas.getState().hand);
         return;
       }
+      const drawKeys: Partial<Record<string, DrawToolId>> = { draw: 'pen', rectangle: 'rectangle', ellipse: 'ellipse', arrow: 'arrow', eraser: 'eraser' };
+      if (action && drawKeys[action]) {
+        if (featureOn('drawing')) {
+          e.preventDefault();
+          pickTool(drawKeys[action]!);
+        }
+        return;
+      }
       if (action) {
         e.preventDefault();
         const size: Record<string, [AddKind, number, number]> = {
-          sticky: ['sticky', STICKY_SIZE, STICKY_SIZE], text: ['text', 280, 40], checklist: ['checklist', 288, 48], code: ['code', 432, 72], table: ['table', 384, 120], frame: ['frame', 360, 240],
+          sticky: ['sticky', STICKY_SIZE, STICKY_SIZE], text: ['text', 280, 40], checklist: ['checklist', 288, 48], table: ['table', 384, 120], frame: ['frame', 360, 240],
         };
         const [type, w, h] = size[action];
         const r = viewportRef.current?.getBoundingClientRect();

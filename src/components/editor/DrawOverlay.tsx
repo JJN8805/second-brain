@@ -89,9 +89,6 @@ function Panel({ pageId }: { pageId: string }) {
 
   return (
     <div className="draw-overlay" role="dialog" aria-label="Drawing" onKeyDown={(e) => e.stopPropagation()}>
-      <button className="btn primary draw-done" onClick={closeDraw}>
-        Done
-      </button>
       <Suspense fallback={<div className="draw-loading">Loading drawing tools…</div>}>
         <DrawEditor
           scene={scene}

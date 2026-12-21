@@ -31,7 +31,7 @@ so the rules below lean on well-established usability findings and use the app r
 1. A flat list of ten sidebar entries (Workspace, Journal, All pages, Groups, Tags, Cards, Ungrouped, Templates, Archive,
    Trash) with no grouping, and zero counts everywhere.
 2. **Two different things were called "Workspace"**: the desks (Main, Student, Creator) and the documents / spreadsheets /
-   slides / scripts hub.
+   scripts hub.
 3. Making anything other than a page needed knowing which screen to open first. New kinds of page (documents, scripts) were
    invisible unless you had opened the hub, and one copy had the hub switched off altogether.
 4. The empty library offered only "New page" and an example.
@@ -44,9 +44,9 @@ so the rules below lean on well-established usability findings and use the app r
 - **One search box finds and does.** Ctrl+K looks inside pages (forgiving typos) and runs actions, so nobody has to know which shortcut does what.
 - **Make things from one place.** The **New** button (sidebar on a laptop, the raised middle tab on a phone) lists everything that
   can be made, in the order people think of it: page, card, today's journal, then *Write or build* (document, spreadsheet,
-  presentation, script), then group. `components/library/createMenu.ts` is the only list; a new kind of thing goes there.
+  script), then group. `components/library/createMenu.ts` is the only list; a new kind of thing goes there.
 - **Group the sidebar by intent**, with short uppercase headings: *Library* (All pages, Cards, Journal), *Organize*
-  (Groups, Tags, Not in a group), *Studio* (documents, spreadsheets, presentations, scripts), and a quiet *Manage* block at
+  (Groups, Tags, Not in a group), *Studio* (documents, spreadsheets, scripts), and a quiet *Manage* block at
   the bottom (Templates, Archive, Trash). Counts show only when they are above zero.
 - **One name per idea.** *Workspace* means a desk (Main, Student…); the make-things hub is **Studio**.
 - **Empty states point at the doing.** The empty library shows "Or start with" tiles for every kind that can be made.
@@ -63,3 +63,21 @@ so the rules below lean on well-established usability findings and use the app r
 
 `node scripts/ia-check.mjs` (laptop and phone: grouping, the New menu, names, counts), then `npm run visual` and
 `node scripts/phone-audit.mjs`, and read the screenshots.
+
+## One tool rail (add and draw together)
+
+Every tool, not just the drawing ones, has its own options box beside the rail (Note: kind and colour; List: items; Table: rows and columns; Frame: title and colour; Select: picking helpers), as in Excalidraw and Sketchpad. The click still does the work; the box only tunes it.
+
+Researched from Sketchpad (sketch.io/sketchpad), which beginners pick up without help: **one slim strip of tools**, the
+**options of the tool in your hand and nothing else** in one panel beside it, **one shared style** (colour, fill, size,
+see-through) for every drawing tool, and no separate "modes" to learn.
+
+- A page has ONE rail (`components/editor/Editor.tsx` `AddToolbar`): Select, the things you add (Note, List, Table, Frame,
+  More), then the things you draw with (Draw, Shapes, Stickers, Fill, Erase, Adjust). Picking a drawing tool starts drawing;
+  **Select** is the one way back to the boxes. There is no separate Draw toggle and no Done button to hunt for (the panel's
+  Done only says the same thing).
+- The panel (`ToolPanel.tsx`) shows only what the tool in hand uses: a stroke has no fill, a line no inside, the eraser
+  nothing. Words under every icon on a laptop; pictures with `aria-label` and `title` on a phone, where the rail is the
+  strip along the bottom and the panel sits above it with 44 px targets.
+- Rarely used adds (picture, audio, PDF, card, record) wait behind **More**, so the rail stays short. A new tool goes in
+  `lib/drawTools.ts` (drawing) or `TOOLS` in `Editor.tsx` (adding), with its option in `ToolPanel`.

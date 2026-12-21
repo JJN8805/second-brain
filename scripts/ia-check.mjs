@@ -45,14 +45,14 @@ const open = async (opts) => {
   await page.click('.side-new');
   await page.waitForSelector('.menu');
   const items = await page.locator('.menu .menu-item').allInnerTexts();
-  check('the New menu lists page, card, document, spreadsheet, presentation and script', ['Page', 'Card', 'Document', 'Spreadsheet', 'Presentation', 'Script'].every((l) => items.some((t) => t.trim().startsWith(l))), items.join('|'));
+  check('the New menu lists page, card, document, spreadsheet and script', ['Page', 'Card', 'Document', 'Spreadsheet', 'Script'].every((l) => items.some((t) => t.trim().startsWith(l))), items.join('|'));
   await page.screenshot({ path: join(OUT, 'new-menu.png') });
   await page.click('.menu-item:has-text("Script")');
-  await page.waitForSelector('.sc-screen');
-  check('one click makes a script from the New menu', true);
+  await page.waitForSelector('.doc-paper');
+  check('one click makes a script from the New menu, written in the Word-style editor', true);
   await page.goto(URL + '#/');
   await page.waitForSelector('.sidebar');
-  check('the Studio entry opens the hub with four kinds', await (async () => { await page.click('.sidebar >> text=Studio'); await page.waitForSelector('.office-hub'); return (await page.locator('.office-col').count()) === 4; })());
+  check('the Studio entry opens the hub with three kinds', await (async () => { await page.click('.sidebar >> text=Studio'); await page.waitForSelector('.office-hub'); return (await page.locator('.office-col').count()) === 3; })());
   await ctx.close();
 }
 {

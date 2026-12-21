@@ -143,14 +143,14 @@ await shot('draw-open');
 await page.locator('[data-testid="toolbar-freedraw"]').evaluate((el) => el.click());
 await page.mouse.move(1200, 400); await page.mouse.down(); await page.mouse.move(1385, 500, { steps: 12 }); await page.mouse.up();
 await page.waitForTimeout(1000);
-await page.click('.draw-done');
+await page.click('.tool-panel .tp-close');
 await page.waitForFunction(() => !document.querySelector('.draw-overlay'));
 if (!(await page.locator('.world > .ink[style*="clip-path"]').count())) problems.push('sheet: ink running past the edge of a finite page should be clipped');
 await shot('finite-page-ink-clipped');
 if ((await page.locator('.ed-head').count()) !== 1) problems.push('draw: closing draw mode should leave the page');
 await page.click('.tools .tool:has-text("Draw")');
 await page.waitForSelector('.draw-overlay .excalidraw', { timeout: 15000 }).catch(() => problems.push('draw: reopening should show the drawing again'));
-await page.click('.draw-done');
+await page.click('.tool-panel .tp-close');
 await page.waitForFunction(() => !document.querySelector('.draw-overlay'));
 // If the drawing tools cannot load, say so and let the user out: never a blank window
 provoked = true;
@@ -390,7 +390,7 @@ await page.click('.cf-root');
 await page.click('.sidebar >> text=All pages');
 await page.click('.library .main >> text=Canvas basics');
 await page.waitForSelector('.block');
-await page.click('.tools button:has-text("Card")');
+await page.click('.tools .tool:has-text("More")'); await page.click('.menu .menu-item:has-text("Card")');
 await page.click('[role=menu] button:has-text("New card")');
 await page.waitForSelector('.card-detail');
 if ((await page.locator('.card-detail button:has-text("Open on canvas")').count()) !== 0) problems.push('card box: "Open on canvas" should be gone, a card is not a page');
@@ -412,7 +412,7 @@ await page.waitForSelector('.card-detail', { timeout: 5000 }).catch(() => proble
 await page.keyboard.press('Escape');
 await page.locator('.block.b-card').first().hover();
 if (!(await page.locator('.block.b-card button[aria-label="Open card"]').count())) problems.push('card box: the hover bar should have an Open button');
-await page.click('.tools button:has-text("Card")');
+await page.click('.tools .tool:has-text("More")'); await page.click('.menu .menu-item:has-text("Card")');
 if (!(await page.locator('[role=menu] button:has-text("Garden")').count())) problems.push('card box: the menu should list existing cards');
 await page.click('[role=menu] button:has-text("Garden")');
 await page.waitForSelector('.block.b-card:has-text("Garden")');
@@ -477,7 +477,7 @@ await w.goto(`${URL}/?widget=${pageId}&block=missing`, { waitUntil: 'domcontentl
 await w.waitForSelector('.widget-gone', { timeout: 120_000 });
 await shot('widget-deleted', w);
 
-// Workspace: documents, spreadsheets, presentations, and the graph (the add-on is switched on in Settings first)
+// Workspace: documents, spreadsheets, scripts, and the graph (the add-on is switched on in Settings first)
 await page.goto(URL + '#/');
 await page.waitForSelector('.sidebar');
 await page.click('.side-settings');
@@ -498,18 +498,9 @@ await page.waitForSelector('.sheet-table');
 await shot('workspace-spreadsheet');
 await page.goto(URL + '#/');
 await page.click('.sidebar >> text=Studio');
-await page.click('.office-col[aria-label="Presentation"] .office-starter:has-text("Pitch")');
-await page.waitForSelector('.slides-panel');
-await shot('workspace-presentation');
-await page.click('.slides-head button:has-text("Present")');
-await page.waitForSelector('.present');
-await shot('workspace-present');
-await page.keyboard.press('Escape');
-await page.goto(URL + '#/');
-await page.click('.sidebar >> text=Studio');
-await page.click('.office-col[aria-label="Script"] .office-starter:has-text("Stage play")');
-await page.waitForSelector('.sc-screen');
-await shot('workspace-script-stage');
+await page.click('.office-col[aria-label="Script"] .office-starter:has-text("Scene with dialogue")');
+await page.waitForSelector('.doc-paper');
+await shot('workspace-script');
 // Features: a Word and Excel only copy
 await page.goto(URL + '#/');
 await page.waitForSelector('.sidebar');

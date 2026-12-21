@@ -82,7 +82,8 @@ await page.waitForSelector('.ed-body');
 await page.fill('.ed-title', 'Pictures');
 const pick = async (buf, name) => {
   const chooser = page.waitForEvent('filechooser');
-  await page.click('.tools .tool:has-text("Image")');
+  await page.click('.tools .tool:has-text("More")');
+  await page.click('.menu .menu-item:has-text("Picture or video")');
   await (await chooser).setFiles({ name, mimeType: 'image/svg+xml', buffer: buf });
   await page.waitForTimeout(700);
 };

@@ -87,7 +87,7 @@ export function EmptyState({ total, filter, query }: { total: number; filter: Fi
 }
 
 
-/** "Or start with…": what else can be made, as big targets (documents, spreadsheets, slides, scripts, a card), so no kind is hidden on a screen you have not opened. */
+/** "Or start with…": what else can be made, as big targets (documents, spreadsheets, scripts, a card), so no kind is hidden on a screen you have not opened. */
 function StartTiles() {
   useFeatures((s) => s.disabled);
   useAddons((s) => s.loaded);

@@ -19,11 +19,10 @@ const listOf = (items: string[]) => {
 const APPS: { app: OfficeApp; icon: IconName; about: string }[] = [
   { app: 'doc', icon: 'edit', about: 'Write on a sheet of paper, with headings, lists and a word count.' },
   { app: 'sheet', icon: 'table', about: 'Rows, columns, formulas, number formats, sorting and CSV.' },
-  { app: 'slides', icon: 'frame', about: 'Slides you can reorder, with speaker notes and a full-screen show.' },
-  { app: 'script', icon: 'book', about: 'Screenplays, stage plays, TV, audio dramas and stories, with scene cards and a structure planner.' },
+  { app: 'script', icon: 'book', about: 'Screenplays, plays and stories, written like a Word document: headings for scenes, bold names, plain paragraphs.' },
 ];
 
-/** The Studio screen (the Workspace add-on): start a document, spreadsheet or presentation from a blank page or a ready-made starter, and reopen what you made. */
+/** The Studio screen (the Workspace add-on): start a document, spreadsheet or script from a blank page or a ready-made starter, and reopen what you made. */
 export function WorkspaceView() {
   const pages = useNotes((s) => s.pages);
   const disabled = useFeatures((s) => s.disabled);

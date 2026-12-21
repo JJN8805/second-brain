@@ -50,7 +50,7 @@ await page.screenshot({ path: join(OUT, '1-toolbar.png') });
 await page.click('.split-caret');
 await page.waitForSelector('.menu');
 const items = await lbl('.menu .menu-item');
-check('the arrow opens the New menu with every kind', ['Page', 'Card', 'Document', 'Spreadsheet', 'Presentation', 'Script'].every((l) => items.some((t) => t.startsWith(l))), items.join('|'));
+check('the arrow opens the New menu with every kind', ['Page', 'Card', 'Document', 'Spreadsheet', 'Script'].every((l) => items.some((t) => t.startsWith(l))), items.join('|'));
 await page.screenshot({ path: join(OUT, '2-split-menu.png') });
 await page.keyboard.press('Escape');
 

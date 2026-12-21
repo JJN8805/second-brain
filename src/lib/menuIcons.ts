@@ -26,7 +26,7 @@ const RULES: [RegExp, IconName][] = [
   [/^(move to|move into|top level|copy to)|\bmove\b/i, 'move'],
   [/^(new|add|create)\b.*\b(workspace)\b/i, 'workspace'],
   [/^(new|add|create)\b.*\b(group|folder|section)\b|^(ungrouped|no group)\b|\b(group|folder)\b/i, 'folder'],
-  [/^quick note|^new (page|note|card|template|slide|document|spreadsheet|presentation)/i, 'plus'],
+  [/^quick note|^new (page|note|card|template|script|document|spreadsheet)/i, 'plus'],
   [/^(add|insert|new)\b/i, 'plus'],
   [/colou?r|swatch|background/i, 'palette'],
   [/template/i, 'template'],

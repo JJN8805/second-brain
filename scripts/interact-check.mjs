@@ -40,11 +40,11 @@ const body = page.locator('.viewport');
 await page.mouse.click(500, 300, { button: 'right' });
 await page.waitForSelector('.menu');
 const m1 = await page.locator('.menu').innerText();
-check('right-click on empty canvas offers Add here, Select all and Zoom to fit', /Add here/.test(m1) && /Sticky note/.test(m1) && /Select all/.test(m1) && /Zoom to fit/.test(m1), m1);
+check('right-click on empty canvas offers Add here, Select all and Zoom to fit', /Add here/.test(m1) && /Note/.test(m1) && /Select all/.test(m1) && /Zoom to fit/.test(m1), m1);
 await page.screenshot({ path: join(OUT, '1-canvas-menu.png') });
-await page.click('.menu :text("Sticky note")');
+await page.click('.menu :text("Note")');
 await page.waitForTimeout(300);
-check('"Sticky note" adds one box', (await count()) === 1);
+check('"Note" adds one box', (await count()) === 1);
 await page.keyboard.press('Escape');
 await page.mouse.click(900, 600);
 

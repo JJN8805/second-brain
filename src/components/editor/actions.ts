@@ -39,7 +39,7 @@ export function deleteWithUndo(pageId: string, ids: string[]): number {
 /* Right-click menus and quick-add                                      */
 /* ------------------------------------------------------------------ */
 
-const ADD_LABEL: Partial<Record<AddKind, string>> = { text: 'Text note', sticky: 'Sticky note', checklist: 'List', code: 'Code note', table: 'Table', frame: 'Frame' };
+const ADD_LABEL: Partial<Record<AddKind, string>> = { text: 'Text', sticky: 'Note', checklist: 'List', code: 'Code note', table: 'Table', frame: 'Frame' };
 
 /** Puts a new box of `type` where the pointer is (its top-left, or centred for a sticky), selects it and starts typing in it. */
 export function quickAdd(pageId: string, type: AddKind, at: Point, focus: (id: string) => void): string {
@@ -95,7 +95,6 @@ export function canvasMenu(pageId: string, at: Point, focus: (id: string) => voi
     add('text'),
     add('sticky'),
     add('checklist'),
-    add('code'),
     add('table'),
     add('frame'),
     { separator: true },

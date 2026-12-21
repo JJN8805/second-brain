@@ -12,6 +12,6 @@ export function noteStyleMenu(pageId: string, blocks: Block[], ids: string[]): M
   return [
     { separator: true },
     { heading: notes.length > 1 ? `Note style (${notes.length})` : 'Note style' },
-    ...NOTE_STYLES.map((s) => ({ label: noteStyleLabel[s], check: styles.size === 1 && styles.has(s), action: () => void changeNoteStyle(pageId, ids, s) })),
+    ...NOTE_STYLES.filter((s) => s !== 'code' || styles.has('code')).map((s) => ({ label: noteStyleLabel[s], check: styles.size === 1 && styles.has(s), action: () => void changeNoteStyle(pageId, ids, s) })),
   ];
 }

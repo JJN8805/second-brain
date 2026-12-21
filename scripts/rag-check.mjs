@@ -73,7 +73,7 @@ async function makePage(title, text) {
   await page.click('.tpl:has-text("Blank")');
   await page.waitForSelector('.ed-body');
   await page.locator('input[aria-label="Page title"], .ed-title').first().fill(title);
-  await page.click('.tools .tool:has-text("Note")');
+  await page.click('.tools .tool:has-text("Text")');
   await page.waitForTimeout(300);
   await page.keyboard.type(text);
   await page.keyboard.press('Escape');

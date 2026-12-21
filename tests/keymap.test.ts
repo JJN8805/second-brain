@@ -5,6 +5,8 @@ describe('keymap', () => {
   it('starts as the documented defaults and finds actions by physical key', () => {
     expect(actionFor(DEFAULT_KEYMAP, 'KeyS')).toBe('sticky');
     expect(actionFor(DEFAULT_KEYMAP, 'KeyH')).toBe('hand');
+    expect(actionFor(DEFAULT_KEYMAP, 'KeyP')).toBe('draw');
+    expect(['KeyR', 'KeyO', 'KeyA', 'KeyE'].map((c) => actionFor(DEFAULT_KEYMAP, c))).toEqual(['rectangle', 'ellipse', 'arrow', 'eraser']);
     expect(actionFor(DEFAULT_KEYMAP, 'KeyZ')).toBeNull();
     expect(actionFor(DEFAULT_KEYMAP, 'Digit2')).toBeNull();
   });
@@ -20,7 +22,7 @@ describe('keymap', () => {
   it('refuses a letter another action has, and anything that is not a letter', () => {
     const clash = setKey(DEFAULT_KEYMAP, 'sticky', 't');
     expect(clash.ok).toBe(false);
-    expect(!clash.ok && clash.error).toMatch(/Text box/);
+    expect(!clash.ok && clash.error).toMatch(/Text/);
     expect(setKey(DEFAULT_KEYMAP, 'sticky', '5').ok).toBe(false);
     expect(setKey(DEFAULT_KEYMAP, 'sticky', 'ab').ok).toBe(false);
   });

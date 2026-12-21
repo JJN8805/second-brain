@@ -31,10 +31,6 @@ page.on('pageerror', (e) => errors.push(`exception: ${e.message}`));
 async function addSticky(page) {
   await page.click('.tools .tool:has-text("Note")');
   await page.waitForTimeout(250);
-  await page.locator('.world > .block.sel button[aria-label="Note style"]').click();
-  await page.click('.menu >> text=Sticky');
-  await page.waitForTimeout(250);
-  await page.locator('.world > .block.sel .ProseMirror').first().dblclick();
 }
 
 await page.goto(URL);
@@ -50,6 +46,7 @@ const mk = async (n, at) => {
     await addSticky(page);
     await page.waitForTimeout(250);
     await page.keyboard.press('Escape');
+    await page.locator('.ed-body').click({ position: { x: 1250, y: 820 } }); // empty paper first: nothing stays selected
     await page.locator('.ed-body').click({ position: { x: at[i][0], y: at[i][1] } });
   }
 };

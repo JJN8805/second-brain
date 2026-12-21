@@ -356,7 +356,7 @@ await audit('sync: connected');
 await setSync({ panelOpen: false });
 await fresh('#/');
 await more('Studio');
-for (const [name, label] of [['a document', 'Blank document'], ['a spreadsheet', 'Blank spreadsheet'], ['a presentation', 'Blank presentation']]) {
+for (const [name, label] of [['a document', 'Blank document'], ['a spreadsheet', 'Blank spreadsheet']]) {
   await page.locator(`button:has-text("${label}")`).first().tap().catch(() => {});
   await page.waitForTimeout(900);
   await audit(`workspace: ${name}`);

@@ -9,6 +9,21 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.7.0',
+    date: '2026-12-21',
+    title: 'One tool strip, and scripts written like Word',
+    items: [
+      'One strip of tools for everything on a page, modelled on Sketchpad: Select, Note, List, Table, Frame and More, then Draw (pencil, pen, marker, highlighter), Shapes, Stickers, Fill, Erase and Adjust. The options of the tool in your hand open in one panel beside it, and your last choices are remembered. The separate drawing toolbar and the Done button are gone: Select takes you back to your boxes.',
+      'The strip has a Text button (a text box) and a Note button (a small coloured sticky) instead of one Note button, and code boxes can no longer be added (the Code choice is gone from the strip, the / menu, right-click, the note style menu and the key list; a code box already on a page still shows and works). A note’s options box closes when you press anywhere but the box, the strip or a box on the page (or press Esc).',
+      'Every tool has its own options box beside the strip, like the drawing tools: Note (Text, Sticky or Code, and a colour), List (how many items), Table (rows and columns), Frame (title and colour) and Select (pick several, select all, hand, fit the page). Adding a box still takes one click; the box then changes the one you just added and sets what the next one starts as, and shrinking never removes anything you typed.',
+      'Drawing keys, like Excalidraw: P starts the pen, R a rectangle, O a circle, A an arrow and E the eraser, from the page (Settings → About → Keyboard shortcuts can change them). The strip’s tooltips show them.',
+      'Stickers: stamp an emoji on the page and drag it where you want it. Adjust picks what you drew so you can change its colour, size, fill or delete it.',
+      'Scripts are written in the same Word-style editor as documents: headings, bold, lists, a word count, and export to Word, PDF or Markdown. The screenplay, TV, stage, two-column, audio and manuscript layouts are gone. A script from an earlier version opens as a document the first time (all its words are kept, and Undo brings the old script back).',
+      'Presentations are gone: no slides, slide list or Present mode. A page that had slides opens as an ordinary page, with everything still in its frames.',
+      'The “Word, Excel and PowerPoint only” and “Word and Excel only” sets are now one: “Word and Excel only”.',
+    ],
+  },
+  {
     version: '0.6.2',
     date: '2026-12-11',
     title: 'Easier to find your way around',

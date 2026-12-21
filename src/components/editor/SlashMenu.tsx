@@ -20,7 +20,7 @@ export function SlashMenu({ pageId }: { pageId: string }) {
   const keymap = usePrefs((s) => s.keymap) as Record<string, string>;
   const mine = open?.pageId === pageId ? open : null;
   const turning = !!mine?.turn;
-  const items = useMemo(() => filterSlash(query).filter((i) => !turning || ['text', 'sticky', 'code', 'checklist'].includes(i.type)), [query, turning]);
+  const items = useMemo(() => filterSlash(query).filter((i) => !turning || ['text', 'sticky', 'checklist'].includes(i.type)), [query, turning]);
 
   useEffect(() => {
     if (!mine) return;

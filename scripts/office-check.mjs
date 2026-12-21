@@ -1,4 +1,4 @@
-// The Workspace add-on: documents, spreadsheets and presentations, in the real app in headless Chromium.
+// The Workspace add-on: documents, spreadsheets and scripts (written as documents), in the real app in headless Chromium.
 // Run with the dev server up (`npm run dev`):  node scripts/office-check.mjs
 import { chromium } from 'playwright-core';
 import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
@@ -35,7 +35,7 @@ await page.waitForSelector('.sidebar >> text=Studio', { timeout: 30000 }).catch(
 check('Workspace is on from the start', (await page.locator('.sidebar >> text=Studio').count()) === 1);
 await page.click('.sidebar >> text=Studio');
 await page.waitForSelector('.office-hub');
-check('the hub offers documents, spreadsheets, presentations and scripts', (await page.locator('.office-col').count()) === 4);
+check('the hub offers documents, spreadsheets and scripts, and no presentations', (await page.locator('.office-col').count()) === 3 && (await page.locator('.office-col[aria-label="Presentation"]').count()) === 0);
 await page.screenshot({ path: join(OUT, 'hub.png') });
 
 /* ---------- document ---------- */
@@ -102,39 +102,36 @@ const xlsxPath = join(OUT, 'sheet.xlsx');
 await dl2.saveAs(xlsxPath);
 check('the Excel file is a real zip', dl2.suggestedFilename().endsWith('.xlsx') && (await import('node:fs')).readFileSync(xlsxPath).subarray(0, 2).toString() === 'PK');
 
-/* ---------- presentation ---------- */
+/* ---------- script: written like a Word document ---------- */
 await page.goto(URL + '#/');
 await page.waitForSelector('.sidebar');
 await page.click('.sidebar >> text=Studio');
-await page.click('.office-col[aria-label="Presentation"] .office-starter:has-text("Pitch")');
-await page.waitForSelector('.slides-panel');
-check('a presentation keeps its canvas and gets a slide list', (await page.locator('.slides-list > li').count()) === 5 && (await page.locator('.world').count()) === 1, (await page.locator('.slides-list > li').count()) + ' slides, ' + (await page.locator('.world').count()) + ' worlds');
-await page.click('.slides-head button:has-text("Slide")');
-await page.click('.menu >> text=Title and bullets');
-await page.waitForFunction(() => document.querySelectorAll('.slides-list > li').length === 6);
-check('New slide adds one at the end', true);
-await page.click('.slides-list > li:nth-child(6) .slide-thumb');
-await page.click('button[aria-label="Move slide up"]');
-await page.waitForTimeout(200);
-check('a slide can be moved up', (await page.locator('.slides-list > li.on .slide-no').innerText()) === '5');
-await page.fill('.slide-notes textarea', 'Say this first');
-await page.locator('.slide-notes textarea').blur();
-await page.screenshot({ path: join(OUT, 'slides.png') });
-await page.click('.slides-head button:has-text("Present")');
-await page.waitForSelector('.present');
-check('Present shows a slide full screen', (await page.locator('.present .slide-view').count()) === 1 && (await page.locator('.present-count').innerText()).startsWith('5 / 6'));
-await page.keyboard.press('n');
-check('N shows the speaker notes', (await page.locator('.present-notes').innerText()).includes('Say this first'));
-await page.keyboard.press('ArrowRight');
-check('the arrow key goes to the next slide', (await page.locator('.present-count').innerText()).startsWith('6 / 6'));
-await page.keyboard.press('ArrowLeft');
-await page.keyboard.press('Home');
-check('Home goes to the first slide', (await page.locator('.present-count').innerText()).startsWith('1 / 6'));
-await page.screenshot({ path: join(OUT, 'present.png') });
-await page.keyboard.press('Escape');
-await page.waitForFunction(() => !document.querySelector('.present'));
-check('Esc ends the show', true);
+await page.click('.office-col[aria-label="Script"] .office-starter:has-text("Scene with dialogue")');
+await page.waitForSelector('.doc-paper');
+await page.click('.doc-paper p >> nth=0');
+await page.waitForSelector('.doc-screen .fmt');
+check('a new script is a Word-style document: formatting bar, paper and word count', (await page.locator('.doc-screen .fmt').count()) === 1 && (await page.locator('.doc-paper h2').count()) >= 1 && (await page.locator('.doc-status').innerText()).includes('words'));
+check('and has none of the old script layout (no element types, scene list or page marks)', (await page.locator('.sc-screen, .sc-types, .sc-nav').count()) === 0);
+await page.screenshot({ path: join(OUT, 'script-doc.png') });
 
+/* ---------- a script from an older version opens as a document, once ---------- */
+await page.evaluate(async () => {
+  const db = await new Promise((res, rej) => { const r = indexedDB.open('canvas-notes'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  const now = Date.now();
+  const code = 'Title: Night Train\nAuthor: Ada\n\nINT. KITCHEN - MORNING\n\nGrey light. A kettle ticks.\n\nMARA\n(to herself)\nNot today.\n';
+  const p = { id: 'oldscript', etag: 'eold', synced: null, deleted: false, title: 'Night Train', groupId: null, tags: [], blocks: [{ id: 's1', type: 'note', style: 'code', x: 0, y: 0, w: 640, h: 600, z: 1, html: '', code, script: { page: true, format: 'screenplay' } }], arrows: [], drawing: null, color: null, kind: 'page', dailyDate: null, sheet: null, created: now, updated: now, rev: 1 };
+  const tx = db.transaction(['pages'], 'readwrite');
+  tx.objectStore('pages').put(p);
+  await new Promise((res) => (tx.oncomplete = res));
+  db.close();
+});
+await page.goto(URL + '#/');
+await page.reload();
+await page.waitForSelector('.sidebar');
+await page.goto(URL + '#/page/oldscript');
+await page.waitForSelector('.doc-paper');
+check('an old script opens as a document with all its words', (await page.locator('.doc-paper h1').innerText()) === 'Night Train' && (await page.locator('.doc-paper').innerText()).includes('Grey light. A kettle ticks.') && (await page.locator('.doc-paper strong').innerText()) === 'MARA');
+await page.screenshot({ path: join(OUT, 'script-upgraded.png') });
 
 /* ---------- opening Word, Excel and CSV files ---------- */
 const mkZip = (files) => Buffer.from(zipSync(Object.fromEntries(Object.entries(files).map(([k, v]) => [k, strToU8(v)]))));

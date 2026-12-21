@@ -85,7 +85,7 @@ export interface ScriptMeta {
   format: 'screenplay' | 'tv' | 'stage' | 'av' | 'audio' | 'manuscript';
 }
 
-/** Marks a frame as a slide of a presentation (a Workspace presentation). */
+/** Left by a presentation slide made by an older version. Slides are no longer a feature: such a frame is shown as an ordinary frame, and this is kept so nothing stored is lost. */
 export interface SlideMeta {
   /** What the speaker will say. */
   notes?: string;
@@ -209,7 +209,7 @@ export interface FrameBlock extends BlockBase {
   title: string;
   color: GroupColor | NoteColor;
   collapsed: boolean;
-  /** Set when the frame is a slide of a presentation. */
+  /** Set by an older version when the frame was a slide of a presentation (no longer used). */
   slide?: SlideMeta;
 }
 /** An audio clip (a file added or a recording). The bytes live in the file store under `fileId`, like pictures do. */

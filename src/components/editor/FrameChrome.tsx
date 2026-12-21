@@ -4,7 +4,7 @@ import { useTouchDock } from '../../store/touchDock';
 import { COARSE } from '../../lib/touch';
 import { ResizeHandles } from './ResizeHandles';
 import type { FrameBlock, GroupColor, NoteColor } from '../../types';
-import { colorOf, frameInk, noteVar } from '../../lib/colors';
+import { colorOf, frameInk } from '../../lib/colors';
 import { duplicateBlocks, setColor, updateBlock } from '../../store/notes';
 import { setSelected } from '../../store/canvas';
 import { openMenu } from '../../store/ui';
@@ -102,7 +102,7 @@ export function FrameChrome({
       {!block.collapsed && (
         <div
           className="frame-body"
-          style={{ background: block.slide ? (block.slide.bg ? `color-mix(in srgb, ${noteVar(block.slide.bg)} 60%, #fff)` : '#fff') : `color-mix(in srgb, ${colorVar(block.color)} 12%, transparent)`, borderColor: colorVar(block.color) }}
+          style={{ background: `color-mix(in srgb, ${colorVar(block.color)} 12%, transparent)`, borderColor: colorVar(block.color) }}
         />
       )}
       <div className="frame-head" style={{ background: colorVar(block.color), color: frameInk(block.color) ?? undefined }} onPointerDown={(e) => startMove(e, block.id)}>

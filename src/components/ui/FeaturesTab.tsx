@@ -44,7 +44,7 @@ export function FeaturesTab() {
               </div>
             );
           })}
-          {section === 'Studio' && !workspace && <p className="ai-note">Documents, spreadsheets, presentations and scripts need the Workspace add-on (Settings → Add-ons).</p>}
+          {section === 'Studio' && !workspace && <p className="ai-note">Documents, spreadsheets and scripts need the Workspace add-on (Settings → Add-ons).</p>}
         </Section>
       ))}
     </>

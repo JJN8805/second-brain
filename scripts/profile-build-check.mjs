@@ -1,14 +1,14 @@
 // A build made for one set of features starts with just that set (nothing saved yet).
 // Run a dev server with the profile on its own port, then point this at it:
-//   FEATURE_PROFILE=documents npx vite --port 1421   (in one terminal)
-//   APP_URL=http://localhost:1421 EXPECT=documents node scripts/profile-build-check.mjs
+//   FEATURE_PROFILE=office npx vite --port 1421   (in one terminal)
+//   APP_URL=http://localhost:1421 EXPECT=office node scripts/profile-build-check.mjs
 import { chromium } from 'playwright-core';
 import { existsSync, readdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
 const URL = process.env.APP_URL ?? 'http://localhost:1421';
-const EXPECT = process.env.EXPECT ?? 'documents';
+const EXPECT = process.env.EXPECT ?? 'office';
 function findChromium() {
   const root = join(homedir(), '.cache', 'ms-playwright');
   for (const d of readdirSync(root).filter((n) => /^chromium-\d+$/.test(n)).sort().reverse())
@@ -35,7 +35,7 @@ if (EXPECT === 'notes') {
   await page.click('.sidebar >> text=Studio');
   await page.waitForSelector('.office-hub');
   const cols = await page.locator('.office-col').count();
-  check(EXPECT === 'documents' ? 'and offers documents and spreadsheets only' : 'and offers documents, spreadsheets and presentations', cols === (EXPECT === 'documents' ? 2 : 3), String(cols));
+  check('and offers documents and spreadsheets only', cols === 2, String(cols));
 }
 // a saved choice in Settings still wins over the build's
 await page.click('.side-settings');
