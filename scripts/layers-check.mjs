@@ -59,7 +59,7 @@ const bb = await page.locator('.world > .block').first().boundingBox();
 await page.mouse.move(bb.x - 60, bb.y + 20); await page.mouse.down();
 await page.mouse.move(bb.x + 300, bb.y + 150, { steps: 14 }); await page.mouse.move(bb.x + 100, bb.y + 220, { steps: 10 }); await page.mouse.up();
 await page.waitForTimeout(900);
-await page.click('.tool-panel .tp-close');
+await page.click('.tools .tool:has-text("Select")');
 await page.waitForFunction(() => !document.querySelector('.draw-overlay'));
 await page.waitForSelector('.world > .ink');
 
@@ -140,7 +140,7 @@ await page.waitForTimeout(600);
 await page.locator('[data-testid="toolbar-freedraw"]').evaluate((el) => el.click());
 await page.mouse.move(300, 650); await page.mouse.down(); await page.mouse.move(500, 700, { steps: 8 }); await page.mouse.up();
 await page.waitForTimeout(800);
-await page.click('.tool-panel .tp-close');
+await page.click('.tools .tool:has-text("Select")');
 await page.waitForFunction(() => !document.querySelector('.draw-overlay'));
 await page.waitForSelector('.world > .ink');
 check('after drawing some more, the drawing is still behind the boxes', (await stack())[0] === 'ink');

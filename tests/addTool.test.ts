@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { addKindFor, changeFrame, changeListItems, changeTint, changeTable, chooseAdd, closeAddTool, extraFor, useAddTool } from '../src/store/addTool';
+import { addKindFor, changeFrame, changeTint, changeTable, chooseAdd, closeAddTool, extraFor, useAddTool } from '../src/store/addTool';
 import { addBlock, createPage, updateBlock, useNotes } from '../src/store/notes';
-import type { ChecklistBlock, FrameBlock, NoteBlock, TableBlock } from '../src/types';
+import type { FrameBlock, NoteBlock, TableBlock } from '../src/types';
 
 const first = (pageId: string) => useNotes.getState().pages[pageId].blocks[0];
 
@@ -13,7 +13,7 @@ describe('the options box of the add tools', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     useNotes.setState({ filter: { kind: 'all' }, pages: {}, groups: [], cardFolders: [] });
     closeAddTool();
-    useAddTool.setState({ text: { tint: null }, sticky: { tint: null }, list: { items: 1 }, table: { rows: 3, cols: 3 }, frame: { color: 'slate', title: 'Frame' } });
+    useAddTool.setState({ text: { tint: null }, sticky: { tint: null }, table: { rows: 3, cols: 3 }, frame: { color: 'slate', title: 'Frame' } });
     pageId = createPage({ title: 'T' }).id;
   });
 
@@ -26,24 +26,13 @@ describe('the options box of the add tools', () => {
     expect(extraFor('text')).toEqual({});
   });
 
-  it('the list, table and frame boxes set what the next box starts as', () => {
-    changeListItems(4);
-    expect((extraFor('checklist').items as unknown[]).length).toBe(4);
+  it('the table and frame boxes set what the next box starts as', () => {
     changeTable({ rows: 5, cols: 2 });
     const rows = extraFor('table').rows as string[][];
     expect(rows.length).toBe(5);
     expect(rows[0].length).toBe(2);
     changeFrame({ title: 'Plan', color: 'teal' });
     expect(extraFor('frame')).toEqual({ title: 'Plan', color: 'teal' });
-  });
-
-  it('changing the box changes the box just added, and never throws away what was typed', () => {
-    const id = addBlock(pageId, 'checklist', { x: 0, y: 0 }, extraFor('checklist'));
-    chooseAdd('checklist', pageId, id);
-    changeListItems(3);
-    expect((first(pageId) as ChecklistBlock).items.length).toBe(3);
-    changeListItems(1);
-    expect((first(pageId) as ChecklistBlock).items.length).toBe(1);
   });
 
   it('a note takes a colour, and none again', () => {

@@ -143,14 +143,14 @@ await shot('draw-open');
 await page.locator('[data-testid="toolbar-freedraw"]').evaluate((el) => el.click());
 await page.mouse.move(1200, 400); await page.mouse.down(); await page.mouse.move(1385, 500, { steps: 12 }); await page.mouse.up();
 await page.waitForTimeout(1000);
-await page.click('.tool-panel .tp-close');
+await page.click('.tools .tool:has-text("Select")');
 await page.waitForFunction(() => !document.querySelector('.draw-overlay'));
 if (!(await page.locator('.world > .ink[style*="clip-path"]').count())) problems.push('sheet: ink running past the edge of a finite page should be clipped');
 await shot('finite-page-ink-clipped');
 if ((await page.locator('.ed-head').count()) !== 1) problems.push('draw: closing draw mode should leave the page');
 await page.click('.tools .tool:has-text("Draw")');
 await page.waitForSelector('.draw-overlay .excalidraw', { timeout: 15000 }).catch(() => problems.push('draw: reopening should show the drawing again'));
-await page.click('.tool-panel .tp-close');
+await page.click('.tools .tool:has-text("Select")');
 await page.waitForFunction(() => !document.querySelector('.draw-overlay'));
 // If the drawing tools cannot load, say so and let the user out: never a blank window
 provoked = true;

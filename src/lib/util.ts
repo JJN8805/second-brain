@@ -46,11 +46,15 @@ export function timeAgo(ts: number): string {
   );
 }
 
-const ALLOWED_TAGS = ['p', 'br', 'strong', 'b', 'em', 'i', 'u', 's', 'code', 'pre', 'h1', 'h2', 'h3', 'ul', 'ol', 'li', 'blockquote', 'a', 'hr', 'span'];
+const ALLOWED_TAGS = ['p', 'br', 'strong', 'b', 'em', 'i', 'u', 's', 'code', 'pre', 'h1', 'h2', 'h3', 'ul', 'ol', 'li', 'blockquote', 'a', 'hr', 'span', 'label', 'div', 'input'];
 const sanitizeCache = new Map<string, string>();
 // Rich text may carry a font size, colours and alignment as inline styles, and nothing else (see lib/richStyle.ts).
 // (Without a window, as in unit tests, DOMPurify is a stub with no hooks; nothing is rendered there.)
 if (typeof DOMPurify.addHook === 'function') {
+  // The only input a note can hold is a tick box.
+  DOMPurify.addHook('uponSanitizeElement', (node) => {
+    if (node.nodeName === 'INPUT' && (node as Element).getAttribute('type') !== 'checkbox') node.parentNode?.removeChild(node);
+  });
   DOMPurify.addHook('uponSanitizeAttribute', (_node, data) => {
     if (data.attrName !== 'style') return;
     const css = safeStyle(data.attrValue);
@@ -63,7 +67,7 @@ if (typeof DOMPurify.addHook === 'function') {
 export function sanitizeHtml(html: string): string {
   const hit = sanitizeCache.get(html);
   if (hit !== undefined) return hit;
-  const clean = DOMPurify.sanitize(html, { ALLOWED_TAGS, ALLOWED_ATTR: ['href', 'style'] });
+  const clean = DOMPurify.sanitize(html, { ALLOWED_TAGS, ALLOWED_ATTR: ['href', 'style', 'type', 'checked', 'data-type', 'data-checked'] });
   if (sanitizeCache.size > 500) sanitizeCache.clear();
   sanitizeCache.set(html, clean);
   return clean;

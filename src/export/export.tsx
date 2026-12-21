@@ -294,10 +294,15 @@ export function jpegToPdf(jpeg: Uint8Array, pixelWidth: number, pixelHeight: num
 /* ------------------------------------------------------------------ */
 
 let turndown: TurndownService | null = null;
-function htmlToMarkdown(html: string): string {
+export function htmlToMarkdown(html: string): string {
   if (!turndown) {
     turndown = new TurndownService({ headingStyle: 'atx', codeBlockStyle: 'fenced', bulletListMarker: '-', emDelimiter: '*' });
     turndown.addRule('strike', { filter: ['s', 'del'], replacement: (c) => `~~${c}~~` });
+    // A tick-box line of a note: "- [x] text".
+    turndown.addRule('taskItem', {
+      filter: (node) => node.nodeName === 'LI' && node.getAttribute('data-type') === 'taskItem',
+      replacement: (content, node) => `- [${(node as Element).getAttribute('data-checked') === 'true' ? 'x' : ' '}] ${content.trim().replace(/\n+/g, '\n  ')}\n`,
+    });
     turndown.addRule('underline', { filter: ['u'], replacement: (c) => `<u>${c}</u>` });
   }
   return turndown.turndown(html).trim();

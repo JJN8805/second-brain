@@ -50,7 +50,7 @@ await page.waitForTimeout(800);
 
 const labels = async () => (await page.locator('.tools .tool:visible').allInnerTexts()).map((t) => t.trim());
 const L = await labels();
-check('one rail has Select, the add tools and the drawing tools together', ['Select', 'Note', 'List', 'Table', 'Frame', 'More', 'Draw', 'Shapes', 'Stickers', 'Fill', 'Erase', 'Adjust'].every((l) => L.includes(l)), L.join(', '));
+check('one rail has Select, the add tools and the drawing tools together', ['Select', 'Text', 'Note', 'Table', 'Frame', 'More', 'Draw', 'Shapes', 'Stickers', 'Fill', 'Erase', 'Adjust'].every((l) => L.includes(l)), L.join(', '));
 check('Select is in hand to begin with, and no options panel is open', (await page.locator('.tools .tool.on').innerText()).trim() === 'Select' && (await page.locator('.tool-panel').count()) === 0);
 await page.screenshot({ path: join(OUT, '1-rail.png') });
 
@@ -147,12 +147,12 @@ if (!PHONE) {
   await page.keyboard.press('r');
   await page.waitForSelector('.tool-panel:not(.add-panel)');
   check('R picks the rectangle', (await page.locator('.tool-panel .tp-kinds button.on').first().innerText()).trim().toLowerCase().startsWith('rect'));
-  await press('.tool-panel .tp-close');
+  await press('.tools .tool:has-text("Select")');
   await page.mouse.click(1100, 700);
   await page.keyboard.press('p');
   await page.waitForSelector('.tool-panel:not(.add-panel)');
   check('P starts drawing with the pen', (await page.locator('.tool-panel .tp-kinds button.on').first().innerText()).trim().toLowerCase() === 'pen');
-  await press('.tool-panel .tp-close');
+  await press('.tools .tool:has-text("Select")');
 }
 /* ---- More menu ---- */
 await press('.tools .tool:has-text("More")');
@@ -168,7 +168,7 @@ await page.screenshot({ path: join(OUT, '4-after.png') });
 
 /* ---- every add tool has its own options box ---- */
 const tool = async (name) => {
-  if (PHONE) { if (await page.locator(ap).count()) await page.tap(ap + ' .tp-close'); await page.touchscreen.tap(20, 330); await page.waitForTimeout(300); } // a selected box swaps the rail for its own bar on a phone
+  if (PHONE) { await page.touchscreen.tap(20, 330); await page.waitForTimeout(300); } // a selected box swaps the rail for its own bar on a phone
   await press(`.tools .tool:has-text("${name}")`);
 };
 const ap = '.tool-panel.add-panel';
@@ -185,14 +185,7 @@ check('Note adds a sticky and opens its own box', (await panelTitle()) === 'Note
 await press(ap + ' .sw[aria-label="blue"]');
 await page.waitForTimeout(300);
 check('a colour in the box tints it', (await page.locator('.block.b-sticky').count()) >= 1 && (await page.locator(ap + ' .sw.on').count()) === 1);
-await press(ap + ' .tp-close');
-check('Done closes the box', (await page.locator(ap).count()) === 0);
-await tool('List');
-await page.waitForTimeout(300);
-check('List opens its own box with an item count', (await panelTitle()) === 'List' && (await page.locator(ap + ' input[type=range]').count()) === 1);
-await page.locator(ap + ' input[type=range]').fill('4');
-await page.waitForTimeout(300);
-check('the list box grows the list', (await page.locator('.block:has(.ci)').last().locator('.ci').count()) >= 4);
+check('there is no Done button', (await page.locator('.tool-panel .tp-close').count()) === 0);
 await tool('Table');
 await page.waitForTimeout(300);
 check('Table opens a box with rows and columns', (await panelTitle()) === 'Table' && (await page.locator(ap + ' input[type=range]').count()) === 2);
@@ -206,7 +199,7 @@ check('Select has its own box too', (await panelTitle()) === 'Select');
 await tool('Draw');
 await page.waitForSelector('.tool-panel:not(.add-panel)');
 check('a drawing tool replaces it with its own box', (await page.locator(ap).count()) === 0);
-await press('.tool-panel .tp-close');
+check('Esc leaves drawing when nothing is picked', await (async () => { for (let i = 0; i < 3 && (await page.locator('.draw-overlay').count()); i++) { await page.keyboard.press('Escape'); await page.waitForTimeout(400); } return (await page.locator('.draw-overlay').count()) === 0; })());
 await page.screenshot({ path: join(OUT, '5-add-panels.png') });
 
 check('no console errors or exceptions', errors.length === 0, errors.slice(0, 3).join(' | '));

@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react';
 import { EditorContent, useEditor, type Editor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { Placeholder } from '@tiptap/extensions';
+import { TaskItem, TaskList } from '@tiptap/extension-list';
 import type { NoteBlock } from '../../types';
 import { updateBlock } from '../../store/notes';
 import { emptyTextSpace, hasEmptyTextSpace } from '../../addons/store';
@@ -38,6 +39,9 @@ export function TextBody({ block }: { block: NoteBlock }) {
               link: { openOnClick: false, autolink: true, linkOnPaste: true },
             },
       ),
+      // Tick-box lists inside any note (the format bar's “To-do” button); the boxes are part of the note's text, so they sync and export with it.
+      TaskList,
+      TaskItem.configure({ nested: true }),
       ...(sticky ? [] : richExtensions),
       Placeholder.configure({ placeholder: COARSE ? (sticky ? 'Note…' : 'Type something…') : sticky ? 'Note… (/ for boxes)' : hasEmptyTextSpace() ? 'Type, / for boxes, or space for AI' : 'Type something, or / for boxes' }),
     ],

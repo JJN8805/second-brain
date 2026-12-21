@@ -4,27 +4,28 @@ import { useCanvas, setHand, setSelectMode, setSelected, canvasApi } from '../..
 import { useEffect } from 'react';
 import { useDraw } from '../../store/draw';
 import { useNotes } from '../../store/notes';
-import { changeFrame, changeListItems, changeTint, changeTable, closeAddTool, useAddTool } from '../../store/addTool';
+import { changeFrame, changeTint, changeTable, closeAddTool, useAddTool } from '../../store/addTool';
 
-const TITLES = { text: 'Text', sticky: 'Note', checklist: 'List', table: 'Table', frame: 'Frame', select: 'Select' } as const;
+const TITLES = { text: 'Text', sticky: 'Note', table: 'Table', frame: 'Frame', select: 'Select' } as const;
 
-/** The options box of Note, List, Table, Frame and Select: the same kind of box a drawing tool has, beside the rail. */
+/** The options box of Text, Note, Table, Frame and Select: the same kind of box a drawing tool has, beside the rail. */
 export function AddPanel({ pageId }: { pageId: string }) {
   const tool = useAddTool((s) => s.tool);
   const tint = useAddTool((s) => (s.tool === 'sticky' ? s.sticky.tint : s.text.tint));
-  const list = useAddTool((s) => s.list);
   const table = useAddTool((s) => s.table);
   const frame = useAddTool((s) => s.frame);
   const selectMode = useCanvas((s) => s.selectMode);
   const hand = useCanvas((s) => s.hand);
   const drawing = useDraw((s) => s.open);
   useEffect(() => { if (drawing) closeAddTool(); }, [drawing]);
-  // Pressing anywhere but this box, the strip and the boxes on the page puts the options away (Select keeps its own: its helpers need the page).
+  // Pressing anywhere but this box, the strip and the boxes on the page puts the options away .
   useEffect(() => {
-    if (!tool || tool === 'select') return;
+    if (!tool) return;
     const away = (e: PointerEvent) => {
       const t = e.target instanceof Element ? e.target : null;
       if (!t || t.closest('.add-panel, .tools, .touch-dock, .block, .menu, .scrim, [aria-modal="true"]')) return;
+      // Select's helpers (tap to pick several, the hand) work on the page itself, so they keep the box while they are on.
+      if (tool === 'select' && (useCanvas.getState().selectMode || useCanvas.getState().hand)) return;
       closeAddTool();
     };
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && closeAddTool();
@@ -40,18 +41,11 @@ export function AddPanel({ pageId }: { pageId: string }) {
     <div className="tool-panel add-panel" role="group" aria-label={`${TITLES[tool]} options`}>
       <div className="tp-head">
         <strong>{TITLES[tool]}</strong>
-        <button className="tp-close" onClick={closeAddTool}>Done</button>
       </div>
       {(tool === 'text' || tool === 'sticky') && (
         <>
           <Colours label="Colour" none value={tint} colours={[...NOTE_COLORS]} onPick={(c) => changeTint(tool, c as NoteColor | null)} />
           <p className="tp-hint">{tool === 'text' ? 'Colours the text box you just added, and the next one.' : 'Colours the note you just added, and the next one.'}</p>
-        </>
-      )}
-      {tool === 'checklist' && (
-        <>
-          <Count label="Items to start with" value={list.items} min={1} max={12} onChange={changeListItems} />
-          <p className="tp-hint">Tick items off as you go. The bar on the list makes it repeat or remind you.</p>
         </>
       )}
       {tool === 'table' && (

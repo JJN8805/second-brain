@@ -1,18 +1,17 @@
 import { create } from 'zustand';
 import type { Draft } from 'immer';
-import type { AddKind, Block, ChecklistBlock, FrameBlock, NoteBlock, NoteColor, TableBlock } from '../types';
+import type { AddKind, Block, FrameBlock, NoteBlock, NoteColor, TableBlock } from '../types';
 import type { GroupColor } from '../types';
-import { newId } from '../lib/util';
 import { mutatePage, updateBlock, useNotes } from './notes';
 import { closeDraw } from './draw';
 
 /**
- * The options box of the tool you add things with (Note, List, Table, Frame), like the one a drawing tool has. Picking the tool still adds
+ * The options box of the tool you add things with (Text, Note, Table, Frame), like the one a drawing tool has. Picking the tool still adds
  * the box in one click; the box beside the rail then changes THAT box (while it is on the page) and sets what the next one starts as.
  * `select` is the pointer's own box (helpers for picking boxes). Nothing here is stored with the page: what is chosen is remembered
  * for this window only, and every change to a box goes through `updateBlock` / `mutatePage`, so undo and sync are as usual.
  */
-export type AddToolId = 'text' | 'sticky' | 'checklist' | 'table' | 'frame' | 'select';
+export type AddToolId = 'text' | 'sticky' | 'table' | 'frame' | 'select';
 type RailAdd = Exclude<AddToolId, 'select'>;
 
 interface AddState {
@@ -22,7 +21,6 @@ interface AddState {
   /** The colour of the next text box and of the next note (sticky): each tool has its own. */
   text: { tint: NoteColor | null };
   sticky: { tint: NoteColor | null };
-  list: { items: number };
   table: { rows: number; cols: number };
   frame: { color: GroupColor | NoteColor; title: string };
 }
@@ -32,7 +30,6 @@ export const useAddTool = create<AddState>(() => ({
   last: null,
   text: { tint: null },
   sticky: { tint: null },
-  list: { items: 1 },
   table: { rows: 3, cols: 3 },
   frame: { color: 'slate', title: 'Frame' },
 }));
@@ -54,7 +51,6 @@ export function addKindFor(tool: RailAdd): AddKind {
 export function extraFor(tool: RailAdd): Record<string, unknown> {
   const s = useAddTool.getState();
   if (tool === 'text' || tool === 'sticky') return s[tool].tint ? { tint: s[tool].tint } : {};
-  if (tool === 'checklist') return { items: Array.from({ length: s.list.items }, () => ({ id: newId(), text: '', done: false })), h: 24 + 28 * s.list.items };
   if (tool === 'table') return { rows: gridOf(s.table.rows, s.table.cols), h: 24 * s.table.rows };
   return { title: s.frame.title, color: s.frame.color };
 }
@@ -81,18 +77,6 @@ export function changeTint(tool: 'text' | 'sticky', tint: NoteColor | null) {
   const l = lastBlock<NoteBlock>('note');
   if (!l) return;
   updateBlock<NoteBlock>(l.pageId, l.block.id, (b) => void (tint ? (b.tint = tint) : delete b.tint));
-}
-
-/** More or fewer items: only empty ones at the end are ever taken away, so nothing typed is lost. */
-export function changeListItems(count: number) {
-  const items = Math.min(12, Math.max(1, Math.round(count)));
-  useAddTool.setState({ list: { items } });
-  const l = lastBlock<ChecklistBlock>('checklist');
-  if (!l) return;
-  updateBlock<ChecklistBlock>(l.pageId, l.block.id, (b) => {
-    while (b.items.length < items) b.items.push({ id: newId(), text: '', done: false });
-    while (b.items.length > items && !b.items[b.items.length - 1].text.trim()) b.items.pop();
-  });
 }
 
 /** More or fewer rows and columns: only empty trailing ones are taken away, so nothing typed is lost. */

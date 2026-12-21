@@ -40,7 +40,18 @@ if (phone) {
 await page.click('.tpl:has-text("Blank")');
 await page.waitForSelector('.ed-body');
 await page.locator('input[aria-label="Page title"], .ed-title').first().fill('Habits');
-await page.click('.tools .tool:has-text("List")');
+if (phone) {
+  // no keys on a phone: a text box, then the format bar's Insert menu turns the empty box into a list
+  await page.tap('.tools .tool:has-text("Text")');
+  await page.waitForTimeout(300);
+  await page.tap('.fmt button[aria-label^="Insert"]');
+  await page.waitForSelector('.slash');
+  await page.tap('.slash-item:has-text("List")');
+} else {
+  await page.mouse.click(1100, 760); // empty paper, so the key is not typed into the title
+  await page.mouse.move(700, 450);
+  await page.keyboard.press('l'); // the L key adds a list box at the pointer
+}
 await page.waitForTimeout(300);
 await page.keyboard.type('Water');
 await page.keyboard.press('Enter');

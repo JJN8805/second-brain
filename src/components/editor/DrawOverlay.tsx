@@ -1,4 +1,4 @@
-import { lazy, Suspense, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { setPageDrawing, useNotes } from '../../store/notes';
 import { canvasApi } from '../../store/canvas';
 import { confirmDanger } from '../../store/ui';
@@ -66,6 +66,15 @@ function Panel({ pageId }: { pageId: string }) {
     return toView(api.getView());
   });
   const handle = useRef<DrawHandle | null>(null);
+  // Esc: with a drawn thing picked it only puts the pick away (Excalidraw does that); with nothing picked, drawing ends.
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => {
+      const d = useDraw.getState();
+      if (e.key === 'Escape' && !d.selected && !document.querySelector('.menu, .dialog, .scrim')) closeDraw();
+    };
+    document.addEventListener('keydown', esc);
+    return () => document.removeEventListener('keydown', esc);
+  }, []);
 
   const recent = useRef<number[]>([]);
   const follow = (v: DrawView) => {

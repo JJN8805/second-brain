@@ -624,7 +624,7 @@ function TagEditor({ pageId }: { pageId: string }) {
 /* ---------------- Toolbars ---------------- */
 
 /** The add tools that sit on the rail; the others are in its "More" menu. */
-const RAIL_DIRECT: AddKind[] = ['text', 'sticky', 'checklist', 'table', 'frame'];
+const RAIL_DIRECT: AddKind[] = ['text', 'sticky', 'table', 'frame'];
 
 const TOOLS: { type: AddKind; label: string; feature?: FeatureId }[] = [
   { type: 'text', label: 'Text' },
@@ -633,7 +633,6 @@ const TOOLS: { type: AddKind; label: string; feature?: FeatureId }[] = [
   { type: 'audio', feature: 'media', label: 'Audio' },
   { type: 'pdf', feature: 'media', label: 'PDF' },
   { type: 'card', feature: 'cards', label: 'Card' },
-  { type: 'checklist', label: 'List' },
   { type: 'table', label: 'Table' },
   { type: 'frame', label: 'Frame' },
 ];
@@ -718,7 +717,7 @@ function AddToolbar({ pageId }: { pageId: string }) {
       return;
     }
     // The four tools on the rail add what their own options box says (kind, colour, size); anything else adds its plain default.
-    const railTool = type === 'text' || type === 'sticky' || type === 'checklist' || type === 'table' || type === 'frame' ? type : null;
+    const railTool = type === 'text' || type === 'sticky' || type === 'table' || type === 'frame' ? type : null;
     const kind: AddKind = railTool ? addKindFor(railTool) : type;
     const spot = kind === 'frame' ? api.visibleSpot(360, 240) : kind === 'sticky' ? api.visibleSpot(STICKY_SIZE, STICKY_SIZE) : api.visibleSpot(300, 80);
     let id = '';
@@ -914,6 +913,7 @@ function FormatButtons({ editor, pageId, insert: canInsert }: { editor: TipTapEd
       h2: e.isActive('heading', { level: 2 }),
       bullet: e.isActive('bulletList'),
       ordered: e.isActive('orderedList'),
+      todo: e.isActive('taskList'),
       quote: e.isActive('blockquote'),
       code: e.isActive('code'),
       link: e.isActive('link'),
@@ -971,6 +971,7 @@ function FormatButtons({ editor, pageId, insert: canInsert }: { editor: TipTapEd
     ],
     [
       has('bulletList') && b('Bulleted list', COARSE ? <Icon name="bullets" size={18} /> : '• List', st.bullet, () => chain().toggleBulletList().run()),
+      has('taskList') && b('To-do list: tick boxes', COARSE ? <Icon name="checklist" size={18} /> : '☑ To-do', st.todo, () => chain().toggleTaskList().run()),
       has('orderedList') && b('Numbered list', COARSE ? <Icon name="numbers" size={18} /> : '1. List', st.ordered, () => chain().toggleOrderedList().run()),
     ],
     [

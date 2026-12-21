@@ -1,5 +1,5 @@
 import { BRUSHES, PALETTE, SHAPES, STICKERS, brushInfo, canFill, isBrush, isShape, type DrawStyle, type DrawToolId, type FillStyle } from '../../lib/drawTools';
-import { changeStyle, closeDraw, pickTool, setSticker, useDraw } from '../../store/draw';
+import { changeStyle, pickTool, setSticker, useDraw } from '../../store/draw';
 import { Icon, type IconName } from '../ui/Icon';
 
 /**
@@ -19,9 +19,6 @@ export function ToolPanel() {
     <div className="tool-panel" role="group" aria-label={`${titleOf(tool)} options`}>
       <div className="tp-head">
         <strong>{titleOf(tool)}</strong>
-        <button className="tp-close" aria-label="Back to the boxes on the page" title="Done drawing: back to the boxes on the page" onClick={closeDraw}>
-          Done
-        </button>
       </div>
       {isBrush(tool) && <Kinds items={BRUSHES.map((b) => ({ id: b.id, label: b.label, hint: b.hint }))} current={tool} />}
       {isShape(tool) && <Kinds items={SHAPES} current={tool} />}
@@ -51,6 +48,7 @@ export function ToolPanel() {
           <Icon name="trash" size={14} /> Delete what is picked
         </button>
       )}
+      <p className="tp-foot">Press Select, or Esc, to go back to your boxes.</p>
     </div>
   );
 }
