@@ -1,5 +1,5 @@
 /**
- * Reminders on a computer: while Canvas Notes is running, each reminder set with a to-do item's bell is shown when its time comes, as the
+ * Reminders on a computer: while Second Brain is running, each reminder set with a to-do item's bell is shown when its time comes, as the
  * operating system's notification (or, when the window is in front, as a message with a Done button). The rules are pure
  * (lib/desktopReminders.ts, lib/repeat.ts); a phone does this with native alarms instead and is not touched by anything here. It runs only in
  * the desktop app, only when switched on in Settings → General (a per-device choice, on to begin with).
@@ -75,8 +75,8 @@ async function show(title: string, body: string): Promise<boolean> {
 
 /** A notification to prove it works (Settings → General). Says what happened, either way. */
 export async function sendTestNotification(): Promise<void> {
-  const ok = await show('Canvas Notes', 'This is how a reminder looks on this computer.');
-  if (!ok) toast('The system did not allow a notification. Turn notifications on for Canvas Notes in your computer’s settings.');
+  const ok = await show('Second Brain', 'This is how a reminder looks on this computer.');
+  if (!ok) toast('The system did not allow a notification. Turn notifications on for Second Brain in your computer’s settings.');
 }
 
 /* ------------------------------ the schedule ------------------------------ */
@@ -132,7 +132,7 @@ async function tick() {
   }
   if (more > 0) {
     if (inFront()) toast(`${more} more reminder${more === 1 ? '' : 's'} came due.`);
-    else await show('Canvas Notes', `${more} more reminder${more === 1 ? '' : 's'} came due.`);
+    else await show('Second Brain', `${more} more reminder${more === 1 ? '' : 's'} came due.`);
   }
 }
 

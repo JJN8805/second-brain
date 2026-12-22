@@ -1,8 +1,8 @@
 {
-  "name": "canvas-notes",
+  "name": "second-brain",
   "private": true,
   "version": "0.7.0",
-  "description": "Free-canvas notes app: drag text, images, lists, code and tables anywhere. Stored locally with SQLite.",
+  "description": "Free-second brain app: drag text, images, lists, code and tables anywhere. Stored locally with SQLite.",
   "type": "module",
   "engines": {
     "node": "^20.19.0 || >=22.12.0"
@@ -31,7 +31,7 @@
     "phone": "bash scripts/phone.sh",
     "phone:live": "bash scripts/phone.sh live",
     "phone:build": "bash scripts/phone.sh build",
-    "desktop:app": "tauri build --debug --no-bundle && ./src-tauri/target/debug/canvas-notes"
+    "desktop:app": "tauri build --debug --no-bundle && ./src-tauri/target/debug/second-brain"
   },
   "dependencies": {
     "@excalidraw/excalidraw": "^0.18.1",

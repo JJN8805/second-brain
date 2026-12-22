@@ -43,9 +43,9 @@ describe('the archive file', () => {
     expect(parseBackup(JSON.stringify(back)).pages).toHaveLength(2);
   });
   it('refuses what is not an archive, with a reason', () => {
-    expect(() => zipToBackup(new TextEncoder().encode('hello'))).toThrow(/isn’t a Canvas Notes archive/);
-    expect(() => zipToBackup(zipSync({ 'other.txt': new Uint8Array([1]) }))).toThrow(/isn’t a Canvas Notes archive/);
-    expect(() => zipToBackup(zipSync({ 'canvas-notes-archive.json': new TextEncoder().encode('{not json') }))).toThrow(/isn’t a Canvas Notes archive/);
+    expect(() => zipToBackup(new TextEncoder().encode('hello'))).toThrow(/isn’t a Second Brain archive/);
+    expect(() => zipToBackup(zipSync({ 'other.txt': new Uint8Array([1]) }))).toThrow(/isn’t a Second Brain archive/);
+    expect(() => zipToBackup(zipSync({ 'canvas-notes-archive.json': new TextEncoder().encode('{not json') }))).toThrow(/isn’t a Second Brain archive/);
     const newer = JSON.stringify({ format: ARCHIVE_FORMAT, version: 9, backup: {} });
     expect(() => zipToBackup(zipSync({ 'canvas-notes-archive.json': new TextEncoder().encode(newer) }))).toThrow(/newer version/);
   });
@@ -87,15 +87,15 @@ describe('the automatic archive', () => {
   });
   it('names a file by date, and never overwrites one from the same day', () => {
     const d = new Date(2026, 10, 18, 9, 30);
-    expect(archiveName(d)).toBe('canvas-notes-archive-2026-11-18.zip');
-    expect(archiveName(d, ['canvas-notes-archive-2026-11-18.zip'])).toBe('canvas-notes-archive-2026-11-18-2.zip');
-    expect(archiveName(d, ['canvas-notes-archive-2026-11-18.zip', 'canvas-notes-archive-2026-11-18-2.zip'])).toBe('canvas-notes-archive-2026-11-18-3.zip');
+    expect(archiveName(d)).toBe('second-brain-archive-2026-11-18.zip');
+    expect(archiveName(d, ['second-brain-archive-2026-11-18.zip'])).toBe('second-brain-archive-2026-11-18-2.zip');
+    expect(archiveName(d, ['second-brain-archive-2026-11-18.zip', 'second-brain-archive-2026-11-18-2.zip'])).toBe('second-brain-archive-2026-11-18-3.zip');
   });
   it('removes only old archive files, keeping the newest and never touching other files', () => {
-    const names = ['canvas-notes-archive-2026-11-01.zip', 'canvas-notes-archive-2026-11-18.zip', 'canvas-notes-archive-2026-11-18-2.zip', 'canvas-notes-archive-2026-10-20.zip', 'notes.txt', 'my-archive.zip'];
-    expect(isArchiveName('canvas-notes-archive-2026-11-18-2.zip')).toBe(true);
+    const names = ['second-brain-archive-2026-11-01.zip', 'second-brain-archive-2026-11-18.zip', 'second-brain-archive-2026-11-18-2.zip', 'second-brain-archive-2026-10-20.zip', 'notes.txt', 'my-archive.zip'];
+    expect(isArchiveName('second-brain-archive-2026-11-18-2.zip')).toBe(true);
     expect(isArchiveName('my-archive.zip')).toBe(false);
-    expect(toRemove(names, 2)).toEqual(['canvas-notes-archive-2026-11-01.zip', 'canvas-notes-archive-2026-10-20.zip']);
+    expect(toRemove(names, 2)).toEqual(['second-brain-archive-2026-11-01.zip', 'second-brain-archive-2026-10-20.zip']);
     expect(toRemove(names, 10)).toEqual([]);
     expect(toRemove(names, 0)).toHaveLength(3); // never removes the newest one
   });

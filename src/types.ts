@@ -148,7 +148,10 @@ export interface ItemReminder {
   date?: string;
   /** Repeating lists only: whole days after the period starts (0 = the first day). */
   offset?: number;
+  /** With `date`: the reminder comes again, from that first day on (see lib/repeat.ts `occurrencesIn`). Absent = once. */
+  every?: ReminderEvery;
 }
+export type ReminderEvery = 'day' | 'weekdays' | 'week' | 'month' | 'year';
 /** One finished period of a repeating checklist: how much of it was done before it was cleared. */
 export interface PeriodEntry {
   /** Which period (see lib/repeat.ts `boundaryOf`). */
@@ -195,6 +198,8 @@ export interface ChecklistBlock extends BlockBase {
   items: ChecklistItem[];
   track?: ChecklistTrack;
   repeat?: ChecklistRepeat;
+  /** The list the Reminders screen adds to (one per workspace). Absent on every other list. */
+  reminders?: true;
 }
 export interface TableBlock extends BlockBase {
   type: 'table';
@@ -342,6 +347,8 @@ export type Filter =
   | { kind: 'trash' }
   /** Pages and cards put away with Archive. */
   | { kind: 'archive' }
+  /** Things to be told about at a time (the Reminders screen). */
+  | { kind: 'reminders' }
   | { kind: 'templates' }
   /** The Journal: the daily pages as a book. */
   | { kind: 'journal' }

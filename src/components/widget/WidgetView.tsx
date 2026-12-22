@@ -59,7 +59,7 @@ export function WidgetView({ pageId, blockId }: { pageId: string; blockId: strin
           <Icon name="layer" size={14} />
         </button>
         {!gone && (
-          <button className="widget-btn" aria-label="Open in Canvas Notes" title="Open in Canvas Notes" onClick={() => void requestOpenPage(pageId)}>
+          <button className="widget-btn" aria-label="Open in Second Brain" title="Open in Second Brain" onClick={() => void requestOpenPage(pageId)}>
             <Icon name="open" size={14} />
           </button>
         )}

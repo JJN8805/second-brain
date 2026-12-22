@@ -77,6 +77,7 @@ export function cleanBlock(raw: unknown): Block | null {
       break;
     case 'checklist':
       out.items = cleanItems(b.items);
+      if (b.reminders !== true) delete out.reminders;
       // a tracking record that isn't whole would break the attendance code: the list simply isn't tracked any more
       if (b.track !== undefined) {
         const t = b.track;

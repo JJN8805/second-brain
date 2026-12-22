@@ -15,6 +15,7 @@ const RULES: [RegExp, IconName][] = [
   [/^paste/i, 'insert'],
   [/^cut\b/i, 'trash'],
   [/^archive|^open the archive/i, 'archive'],
+  [/reminder/i, 'bell'],
   [/^(restore|undo)\b/i, 'undo'],
   [/^redo\b/i, 'redo'],
   [/\b(pdf)\b/i, 'pdf'],

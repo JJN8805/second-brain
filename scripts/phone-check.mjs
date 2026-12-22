@@ -29,7 +29,7 @@ page.on('pageerror', (e) => errors.push(`exception: ${e.message}`));
 await page.goto(URL);
 await page.waitForSelector('.phone-tabs');
 await page.evaluate(async () => {
-  const db = await new Promise((res, rej) => { const r = indexedDB.open('canvas-notes'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  const db = await new Promise((res, rej) => { const r = indexedDB.open('second-brain'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
   const now = Date.now();
   const note = (id, html, x, y, extra = {}) => ({ id, type: 'note', style: 'text', x, y, w: 240, h: 70, z: 1, html, ...extra });
   const blocks = [

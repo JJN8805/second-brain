@@ -1,1 +1,1 @@
--keep class dev.jjn8805.canvasnotes.widgets.** { *; }
+-keep class dev.jjn8805.secondbrain.widgets.** { *; }

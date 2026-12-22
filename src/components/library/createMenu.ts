@@ -13,6 +13,7 @@ import { featureOn, useFeatures } from '../../store/features';
 import { createCard } from '../../store/cards';
 import { createGroup, setFilter } from '../../store/notes';
 import { openJournal } from '../../store/journal';
+import { openReminderForm } from '../../store/reminders';
 import { createOfficePage } from '../../store/office';
 import { useAddons } from '../../addons/store';
 import { openNewPage } from './shared';
@@ -45,6 +46,17 @@ export function createItems(): MenuItem[] {
         setFilter({ kind: 'cards' });
         navigate({ name: 'library' });
         createCard();
+      },
+    });
+  }
+  if (featureOn('reminders')) {
+    items.push({
+      label: 'Reminder',
+      icon: 'bell',
+      action: () => {
+        setFilter({ kind: 'reminders' });
+        navigate({ name: 'library' });
+        openReminderForm('');
       },
     });
   }

@@ -31,7 +31,7 @@ await page.goto(URL);
 await page.waitForSelector('.sidebar');
 await page.evaluate(async () => {
   const db = await new Promise((res, rej) => {
-    const r = indexedDB.open('canvas-notes');
+    const r = indexedDB.open('second-brain');
     r.onsuccess = () => res(r.result);
     r.onerror = () => rej(r.error);
   });

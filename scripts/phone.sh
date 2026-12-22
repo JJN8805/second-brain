@@ -13,7 +13,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-APP_ID="dev.jjn8805.canvasnotes"
+APP_ID="dev.jjn8805.secondbrain"
 export JAVA_HOME="${JAVA_HOME:-/snap/android-studio/current/jbr}"
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"
 if [ -z "${NDK_HOME:-}" ] && [ -d "$ANDROID_HOME/ndk" ]; then

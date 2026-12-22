@@ -26,12 +26,12 @@ interface Manifest {
   files: { id: string; mime: string; name: string }[];
 }
 
-const README = `This is a Canvas Notes archive.
+const README = `This is a Second Brain archive.
 
 canvas-notes-archive.json  your pages and groups, and a list of the files
 files/                     every picture, GIF, video, audio clip and PDF your pages use, as normal files
 
-To put it back: Canvas Notes > Settings > Data > Restore from backup, and choose this .zip.
+To put it back: Second Brain > Settings > Data > Restore from backup, and choose this .zip.
 Anything you already have is left as it is.
 `;
 
@@ -68,18 +68,18 @@ export function zipToBackup(bytes: Uint8Array): Backup {
       },
     });
   } catch (e) {
-    throw new Error(e instanceof Error && e.message === 'too big' ? 'That archive is too big to open here.' : 'That file isn’t a Canvas Notes archive.');
+    throw new Error(e instanceof Error && e.message === 'too big' ? 'That archive is too big to open here.' : 'That file isn’t a Second Brain archive.');
   }
   const raw = entries[MANIFEST];
-  if (!raw) throw new Error('That zip isn’t a Canvas Notes archive.');
+  if (!raw) throw new Error('That zip isn’t a Second Brain archive.');
   let manifest: Partial<Manifest>;
   try {
     manifest = JSON.parse(new TextDecoder().decode(raw));
   } catch {
-    throw new Error('That zip isn’t a Canvas Notes archive.');
+    throw new Error('That zip isn’t a Second Brain archive.');
   }
-  if (!manifest || manifest.format !== ARCHIVE_FORMAT || !manifest.backup) throw new Error('That zip isn’t a Canvas Notes archive.');
-  if (manifest.version !== 1) throw new Error('That archive was made by a newer version of Canvas Notes. Update the app and try again.');
+  if (!manifest || manifest.format !== ARCHIVE_FORMAT || !manifest.backup) throw new Error('That zip isn’t a Second Brain archive.');
+  if (manifest.version !== 1) throw new Error('That archive was made by a newer version of Second Brain. Update the app and try again.');
   const images = [] as Backup['images'];
   for (const f of Array.isArray(manifest.files) ? manifest.files : []) {
     // Only files the list names, with safe ids and known types, are read; a name in the list is looked up, never used as a path.

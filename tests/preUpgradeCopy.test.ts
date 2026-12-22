@@ -21,15 +21,15 @@ describe('the safety copy before a new version opens the notes', () => {
     expect(folderName('../../x y', T)).toBe('pre-.._.._x_y-20261114-090807');
   });
   it('copies the database (and its journal) the first time, and remembers the version', async () => {
-    const m = memFs({ 'canvas-notes.db': 'DB', 'canvas-notes.db-wal': 'WAL' });
+    const m = memFs({ 'second-brain.db': 'DB', 'second-brain.db-wal': 'WAL' });
     const r = await copyBeforeUpgrade(m.fs, '0.1.0', T);
     expect(r.made).toBe('pre-0.1.0-20261114-090807');
-    expect(m.text(`backups/${r.made}/canvas-notes.db`)).toBe('DB');
-    expect(m.text(`backups/${r.made}/canvas-notes.db-wal`)).toBe('WAL');
+    expect(m.text(`backups/${r.made}/second-brain.db`)).toBe('DB');
+    expect(m.text(`backups/${r.made}/second-brain.db-wal`)).toBe('WAL');
     expect(parseState(m.text(STATE_FILE))).toEqual({ version: '0.1.0', copies: [r.made] });
   });
   it('does nothing when the same version opens it again', async () => {
-    const m = memFs({ 'canvas-notes.db': 'DB' });
+    const m = memFs({ 'second-brain.db': 'DB' });
     await copyBeforeUpgrade(m.fs, '0.1.0', T);
     const before = [...m.files.keys()].sort();
     expect((await copyBeforeUpgrade(m.fs, '0.1.0', T + 5000)).made).toBeNull();
@@ -41,12 +41,12 @@ describe('the safety copy before a new version opens the notes', () => {
     expect(parseState(m.text(STATE_FILE))?.version).toBe('0.1.0');
   });
   it('keeps only the newest copies', async () => {
-    const m = memFs({ 'canvas-notes.db': 'DB' });
+    const m = memFs({ 'second-brain.db': 'DB' });
     for (let i = 0; i < KEEP + 2; i++) await copyBeforeUpgrade(m.fs, `0.${i}.0`, T + i * 1000);
     const state = parseState(m.text(STATE_FILE))!;
     expect(state.copies).toHaveLength(KEEP);
-    expect([...m.files.keys()].filter((k) => k.startsWith('backups/') && k.endsWith('canvas-notes.db'))).toHaveLength(KEEP);
-    expect(m.text(`backups/${folderName('0.0.0', T)}/canvas-notes.db`)).toBeNull(); // the oldest went
+    expect([...m.files.keys()].filter((k) => k.startsWith('backups/') && k.endsWith('second-brain.db'))).toHaveLength(KEEP);
+    expect(m.text(`backups/${folderName('0.0.0', T)}/second-brain.db`)).toBeNull(); // the oldest went
   });
   it('does not trust a damaged or hostile state file', async () => {
     expect(parseState('not json')).toBeNull();

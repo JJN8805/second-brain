@@ -29,7 +29,7 @@ await page.goto(URL);
 await page.waitForSelector('.sidebar');
 // forty pages, so the toolbar has everything (Select needs pages) and the list can scroll
 await page.evaluate(async () => {
-  const db = await new Promise((res, rej) => { const r = indexedDB.open('canvas-notes'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  const db = await new Promise((res, rej) => { const r = indexedDB.open('second-brain'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
   const now = Date.now();
   const tx = db.transaction(['pages'], 'readwrite');
   for (let i = 0; i < 40; i++) tx.objectStore('pages').put({ id: 'bulk' + i, etag: 'eb' + i, synced: null, deleted: false, title: 'Bulk page ' + i, groupId: null, tags: [], blocks: [], arrows: [], drawing: null, color: null, kind: 'page', dailyDate: null, sheet: null, created: now - i, updated: now - i, rev: 1 });

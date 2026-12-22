@@ -11,7 +11,7 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("homewidgets")
         .setup(|_app, _api| {
             #[cfg(target_os = "android")]
-            _api.register_android_plugin("dev.jjn8805.canvasnotes.widgets", "HomeWidgetsPlugin")?;
+            _api.register_android_plugin("dev.jjn8805.secondbrain.widgets", "HomeWidgetsPlugin")?;
             Ok(())
         })
         .build()

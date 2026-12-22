@@ -57,7 +57,7 @@ const open = async (opts) => {
 }
 {
   const { ctx, page } = await open({ viewport: { width: 1400, height: 900 } });
-  await page.evaluate(() => indexedDB.deleteDatabase('canvas-notes'));
+  await page.evaluate(() => indexedDB.deleteDatabase('second-brain'));
   await ctx.close();
 }
 {

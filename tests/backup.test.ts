@@ -59,8 +59,8 @@ describe('backup', () => {
   });
 
   it('refuses files that are not backups', () => {
-    expect(() => parseBackup('nope')).toThrow(/isn’t a Canvas Notes backup/);
-    expect(() => parseBackup('{"format":"other","pages":[]}')).toThrow(/isn’t a Canvas Notes backup/);
+    expect(() => parseBackup('nope')).toThrow(/isn’t a Second Brain backup/);
+    expect(() => parseBackup('{"format":"other","pages":[]}')).toThrow(/isn’t a Second Brain backup/);
     expect(() => parseBackup('{"format":"canvas-notes-backup","version":9,"pages":[]}')).toThrow(/newer version/);
   });
 });

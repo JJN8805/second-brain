@@ -43,7 +43,7 @@ await page.screenshot({ path: join(OUT, '1-general.png') });
 await page.click('button:has-text("Copy diagnostics")');
 await page.waitForTimeout(300);
 const clip = await page.evaluate(() => navigator.clipboard.readText());
-check('Copy diagnostics puts the version and counts on the clipboard', clip.includes(`Canvas Notes ${pkg.version}`) && /Library: \d+ pages/.test(clip), clip);
+check('Copy diagnostics puts the version and counts on the clipboard', clip.includes(`Second Brain ${pkg.version}`) && /Library: \d+ pages/.test(clip), clip);
 await page.click('[role="tab"]:has-text("About")');
 const about = await page.locator('.set-body').innerText();
 check('About has privacy, credits and the shortcut list', /Privacy/.test(about) && /Built with/.test(about) && /Tauri/.test(about) && /Keyboard shortcuts/.test(about));

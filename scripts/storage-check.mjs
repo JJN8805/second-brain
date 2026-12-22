@@ -30,7 +30,7 @@ page.on('pageerror', (e) => errors.push(`exception: ${e.message}`));
 const svg = (color, label) => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480"><rect width="640" height="480" fill="${color}"/><text x="320" y="256" font-size="56" text-anchor="middle" fill="black">${label}</text></svg>`);
 const idb = (fn, arg) => page.evaluate(async ([src, a]) => {
   const req = (r) => new Promise((res, rej) => ((r.onsuccess = () => res(r.result)), (r.onerror = () => rej(r.error))));
-  const db = await req(indexedDB.open('canvas-notes'));
+  const db = await req(indexedDB.open('second-brain'));
   try { return await new Function('db', 'req', 'a', `return (async () => { ${src} })()`)(db, req, a); } finally { db.close(); }
 }, [fn, arg]);
 const all = (store) => idb(`return await req(db.transaction('${store}').objectStore('${store}').getAll());`);
@@ -38,9 +38,9 @@ const all = (store) => idb(`return await req(db.transaction('${store}').objectSt
 // ---------- 1. old data from before shared storage: three copies of one picture, history written out in full ----------
 await page.goto(URL + '/favicon.png'); // same origin, without starting the app
 await page.evaluate(async () => {
-  await new Promise((r) => { const d = indexedDB.deleteDatabase('canvas-notes'); d.onsuccess = d.onerror = d.onblocked = r; });
+  await new Promise((r) => { const d = indexedDB.deleteDatabase('second-brain'); d.onsuccess = d.onerror = d.onblocked = r; });
   await new Promise((resolve, reject) => {
-    const open = indexedDB.open('canvas-notes', 3); // the version before this change
+    const open = indexedDB.open('second-brain', 3); // the version before this change
     open.onupgradeneeded = () => {
       const d = open.result;
       d.createObjectStore('pages', { keyPath: 'id' }); d.createObjectStore('meta'); d.createObjectStore('images', { keyPath: 'id' });

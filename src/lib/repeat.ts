@@ -5,7 +5,7 @@
  * time `at`. Every rule lives here and nothing else decides it: the phone's native side is only told *when* to wake (the app puts the
  * coming reset and reminder times in the widget snapshot) and queues "reset" / "remind" actions that the app applies with these functions.
  */
-import type { ChecklistBlock, ChecklistItem, ChecklistRepeat, ItemReminder, PeriodEntry } from '../types';
+import type { ChecklistBlock, ChecklistItem, ChecklistRepeat, ItemReminder, PeriodEntry, ReminderEvery } from '../types';
 import { dateKey } from './daily';
 
 export const MAX_LOG = 400;
@@ -19,6 +19,8 @@ const whole = (v: unknown, lo: number, hi: number): number | null => (typeof v =
 
 /* ------------------------------ cleaning (stored data, sync, imports) ------------------------------ */
 
+export const EVERY: readonly ReminderEvery[] = ['day', 'weekdays', 'week', 'month', 'year'];
+
 export function cleanRemind(v: unknown): ItemReminder | undefined {
   if (!isObj(v) || !isTime(v.time)) return undefined;
   const out: ItemReminder = { time: v.time };
@@ -28,6 +30,7 @@ export function cleanRemind(v: unknown): ItemReminder | undefined {
   }
   const off = whole(v.offset, 0, 365);
   if (off && !out.date) out.offset = off;
+  if (out.date && typeof v.every === 'string' && (EVERY as readonly string[]).includes(v.every)) out.every = v.every as ReminderEvery;
   return out;
 }
 
@@ -159,6 +162,59 @@ const atOn = (day: Date, time: string) => {
   return new Date(day.getFullYear(), day.getMonth(), day.getDate(), hh, mm).getTime();
 };
 
+/** The `k`-th time a repeating reminder comes (k = 0 is the first, on its own date). A month or year anchored on the 29th–31st clamps without drifting. Weekdays: k counts weekdays only. */
+function nthOccurrence(rm: ItemReminder, k: number): number {
+  const base = new Date(rm.date + 'T12:00:00');
+  const y = base.getFullYear(), m = base.getMonth(), d = base.getDate();
+  switch (rm.every) {
+    case 'week': return atOn(new Date(y, m, d + 7 * k), rm.time);
+    case 'month': {
+      const first = new Date(y, m + k, 1);
+      return atOn(new Date(first.getFullYear(), first.getMonth(), Math.min(d, new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate())), rm.time);
+    }
+    case 'year': {
+      const dim = new Date(y + k, m + 1, 0).getDate();
+      return atOn(new Date(y + k, m, Math.min(d, dim)), rm.time);
+    }
+    case 'weekdays': {
+      // the k-th Monday-to-Friday day on or after the date
+      let day = new Date(y, m, d), left = k;
+      const isWork = (x: Date) => x.getDay() >= 1 && x.getDay() <= 5;
+      if (!isWork(day)) day = new Date(y, m, d + (day.getDay() === 6 ? 2 : 1));
+      while (left > 0) {
+        day = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1);
+        if (isWork(day)) left--;
+      }
+      return atOn(day, rm.time);
+    }
+    default: return atOn(new Date(y, m, d + k), rm.time);
+  }
+}
+
+/** The times a dated reminder comes in (from, to], soonest first: one time when it does not repeat. */
+export function occurrencesIn(rm: ItemReminder, from: number, to: number, limit = 200): number[] {
+  if (!rm.date) return [];
+  if (!rm.every) {
+    const t = nthOccurrence({ ...rm, every: undefined }, 0);
+    return t > from && t <= to ? [t] : [];
+  }
+  const out: number[] = [];
+  // Skip ahead roughly instead of walking from the first day (a daily reminder from years ago).
+  const first = nthOccurrence(rm, 0);
+  const guess = from > first ? Math.floor((from - first) / (rm.every === 'week' ? 7 * DAY : rm.every === 'month' ? 31 * DAY : rm.every === 'year' ? 366 * DAY : rm.every === 'weekdays' ? 7 * DAY / 5 : DAY)) - 2 : 0;
+  for (let k = Math.max(0, guess), n = 0; n < 4000 && out.length < limit; k++, n++) {
+    const t = nthOccurrence(rm, k);
+    if (t > to) break;
+    if (t > from) out.push(t);
+  }
+  return out;
+}
+
+/** The next time a dated reminder comes strictly after `after` (null when it was once and has passed). */
+export function nextOccurrence(rm: ItemReminder, after: number): number | null {
+  return occurrencesIn(rm, after, after + 400 * DAY, 1)[0] ?? null;
+}
+
 /**
  * Reminders that fall in (from, to], soonest first. Items already done are skipped, and an item done in the current period is not
  * reminded again until the list clears. A reminder with no date on a list that does not repeat never fires.
@@ -170,6 +226,11 @@ export function remindersIn(b: ChecklistBlock, from: number, to: number, limit =
     const rm = item.remind;
     if (!rm || !item.text.trim()) continue;
     if (rm.date) {
+      // A reminder that comes again goes on until it is taken away: ticking it does not stop the next one (the Reminders screen moves it on).
+      if (rm.every) {
+        for (const t of occurrencesIn(rm, from, to, 20)) out.push({ itemId: item.id, text: item.text.trim(), at: t });
+        continue;
+      }
       if (item.done) continue;
       const t = atOn(new Date(rm.date + 'T12:00:00'), rm.time);
       if (t > from && t <= to) out.push({ itemId: item.id, text: item.text.trim(), at: t });
@@ -256,8 +317,10 @@ export function parseReminder(input: string, repeating: boolean, now: Date = new
   return { time, date: dateKey(next.getTime() > now.getTime() ? next : new Date(next.getFullYear(), next.getMonth(), next.getDate() + 1)) };
 }
 
+export const EVERY_WORDS: Record<ReminderEvery, string> = { day: 'every day', weekdays: 'Monday to Friday', week: 'every week', month: 'every month', year: 'every year' };
+
 /** A reminder in words, for the item's button and the menu: "every period at 09:00", "on 2026-12-05 at 09:00". */
 export function describeReminder(r: ItemReminder): string {
-  if (r.date) return `on ${r.date} at ${r.time}`;
+  if (r.date) return `${r.every ? `${EVERY_WORDS[r.every]} from ` : 'on '}${r.date} at ${r.time}`;
   return r.offset ? `day ${r.offset + 1} of each period at ${r.time}` : `each period at ${r.time}`;
 }

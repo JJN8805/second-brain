@@ -23,7 +23,7 @@ export interface CopyState {
 
 export const KEEP = 3;
 export const STATE_FILE = 'backups/state.json';
-export const DB_FILES = ['canvas-notes.db', 'canvas-notes.db-wal'] as const;
+export const DB_FILES = ['second-brain.db', 'second-brain.db-wal'] as const;
 const FOLDER = /^pre-[\w.+-]{1,40}-\d{8}-\d{6}$/;
 
 /** The stored state, or null when it is missing or not what this code wrote (a folder name that is not ours is never trusted). */
@@ -64,7 +64,7 @@ export async function copyBeforeUpgrade(fs: CopyFs, version: string, now = Date.
   const copies = state?.copies ?? [];
   let made: string | null = null;
   // No database yet = a first start: there is nothing to keep, only the version to remember.
-  if (files.some((f) => f.name === 'canvas-notes.db')) {
+  if (files.some((f) => f.name === 'second-brain.db')) {
     made = folderName(version, now);
     await fs.mkdir('backups');
     await fs.mkdir(`backups/${made}`);

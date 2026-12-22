@@ -1,3 +1,4 @@
+import { collectReminders, isDone } from '../../lib/reminders';
 import { APP_NAME, buildInfo } from '../../lib/appInfo';
 import { useMemo, useState } from 'react';
 import { Filter, Group, Page } from '../../types';
@@ -55,6 +56,8 @@ export function Sidebar({ pages, groups, filter }: { pages: Page[]; groups: Grou
   const canAsk = !!askHandler();
   useFeatures((s) => s.disabled); // the Workspace entry depends on which features are on
   const journalOn = useFeature('journal');
+  const remindersOn = useFeature('reminders');
+  const reminderCount = useNotes((s) => collectReminders(Object.values(s.pages)).filter((e) => !isDone(e)).length);
   const groupsOn = useFeature('groups');
   const tagsOn = useFeature('tags');
   const cardsOn = useFeature('cards');
@@ -65,7 +68,7 @@ export function Sidebar({ pages, groups, filter }: { pages: Page[]; groups: Grou
     <nav className="sidebar" aria-label="Pages, groups and tags">
       <div className="brand">
         <span className="brand-mark" />
-        Canvas Notes
+        Second Brain
         <button className="icon-btn side-toggle" onClick={toggleSidebar} aria-label="Hide sidebar" title={`Hide sidebar (${MOD_LABEL}+\\)`}>
           <Icon name="sidebar" size={16} />
         </button>
@@ -88,6 +91,7 @@ export function Sidebar({ pages, groups, filter }: { pages: Page[]; groups: Grou
         <div className="side-head">Library</div>
         <NavItem icon="pages" label="All pages" count={pages.length} active={filter.kind === 'all'} onClick={() => setFilter({ kind: 'all' })} />
         {cardsOn && <NavItem icon="card" label="Cards" count={cardCount} active={filter.kind === 'cards'} onClick={() => setFilter({ kind: 'cards' })} />}
+        {remindersOn && <NavItem icon="bell" label="Reminders" count={reminderCount} active={filter.kind === 'reminders'} onClick={() => setFilter({ kind: 'reminders' })} />}
         {journalOn && <NavItem icon="book" label="Journal" count={journalCount} active={filter.kind === 'journal'} onClick={() => setFilter({ kind: 'journal' })} />}
       </div>
 

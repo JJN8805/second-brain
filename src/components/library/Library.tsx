@@ -21,6 +21,7 @@ import { cancelSelect, startSelect, useSelect } from '../../store/librarySelect'
 import { usePhone } from '../ui/usePhone';
 import { TemplatesView } from './TemplatesView';
 import { TrashView } from './TrashView';
+import { RemindersView } from './RemindersView';
 import { ArchiveView } from './ArchiveView';
 import { Sidebar } from './Sidebar';
 import { Crumbs, GroupCard, GroupsView, TagsView } from './Browse';
@@ -42,6 +43,7 @@ function filterTitle(f: Filter, groups: Group[]): string {
   if (f.kind === 'cards') return 'Cards';
   if (f.kind === 'trash') return 'Trash';
   if (f.kind === 'archive') return 'Archive';
+  if (f.kind === 'reminders') return 'Reminders';
   if (f.kind === 'templates') return 'Templates';
   if (f.kind === 'addon') return 'Chat';
   if (f.kind === 'journal') return 'Journal';
@@ -69,13 +71,15 @@ function useOffScreen(kind: Filter['kind']): boolean {
   const tags = useFeature('tags');
   const templates = useFeature('templates');
   const archive = useFeature('archive');
+  const reminders = useFeature('reminders');
   return (
     (kind === 'journal' && !journal) ||
     (kind === 'cards' && !cards) ||
     ((kind === 'groups' || kind === 'group' || kind === 'ungrouped') && !groups) ||
     ((kind === 'tags' || kind === 'tag') && !tags) ||
     (kind === 'templates' && !templates) ||
-    (kind === 'archive' && !archive)
+    (kind === 'archive' && !archive) ||
+    (kind === 'reminders' && !reminders)
   );
 }
 
@@ -177,6 +181,8 @@ export function Library() {
           <TrashView />
         ) : filter.kind === 'archive' ? (
           <ArchiveView />
+        ) : filter.kind === 'reminders' ? (
+          <RemindersView />
         ) : filter.kind === 'templates' ? (
           <TemplatesView />
         ) : filter.kind === 'journal' ? (

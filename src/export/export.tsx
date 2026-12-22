@@ -490,7 +490,7 @@ const FILTERS: Record<string, { name: string; extensions: string[]; mime: string
   md: { name: 'Markdown', extensions: ['md'], mime: 'text/markdown' },
   zip: { name: 'Zip archive', extensions: ['zip'], mime: 'application/zip' },
   pdf: { name: 'PDF', extensions: ['pdf'], mime: 'application/pdf' },
-  json: { name: 'Canvas Notes backup', extensions: ['json'], mime: 'application/json' },
+  json: { name: 'Second Brain backup', extensions: ['json'], mime: 'application/json' },
   png: { name: 'PNG image', extensions: ['png'], mime: 'image/png' },
   xlsx: { name: 'Excel workbook', extensions: ['xlsx'], mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
   txt: { name: 'Plain text', extensions: ['txt'], mime: 'text/plain' },

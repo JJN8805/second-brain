@@ -6,7 +6,7 @@
  * pages, cards and links stay in the database and sync, so a feature can be switched back on and everything is there.
  */
 export type FeatureId =
-  | 'canvas' | 'journal' | 'cards' | 'groups' | 'tags' | 'templates' | 'archive' | 'workspaces' | 'links' | 'graph' | 'space' | 'media' | 'drawing' | 'widgets' | 'sync'
+  | 'canvas' | 'journal' | 'cards' | 'groups' | 'tags' | 'templates' | 'archive' | 'reminders' | 'workspaces' | 'links' | 'graph' | 'space' | 'media' | 'drawing' | 'widgets' | 'sync'
   | 'doc' | 'sheet' | 'script';
 
 export interface FeatureInfo {
@@ -29,6 +29,7 @@ export const FEATURES: readonly FeatureInfo[] = [
   { id: 'tags', section: 'Pages', label: 'Tags', description: 'Labelling pages with tags.' },
   { id: 'templates', section: 'Pages', label: 'Templates', description: 'Starting pages from templates and saving your own.' },
   { id: 'archive', section: 'Pages', label: 'Archive', description: 'Putting pages and cards away in the Archive, out of the library but kept.' },
+  { id: 'reminders', section: 'Pages', label: 'Reminders', description: 'A Reminders screen: things to be told about at a time, once or repeating, here and on the phone.' },
   { id: 'workspaces', section: 'Pages', label: 'Workspaces', description: 'Separate desks in one app (for example Student and Content creator), each with its own pages, groups, cards and journal, linked and moved between.' },
   { id: 'links', section: 'Tools', label: 'Links', description: 'Links between boxes, pages and cards, and [[page]] links in text.' },
   { id: 'graph', section: 'Tools', label: 'Graph view', description: 'A map of how pages and cards link.', needs: 'links' },
@@ -54,7 +55,7 @@ export interface Profile {
   workspace: boolean;
 }
 
-const ALL_BUT_WORKSPACE: FeatureId[] = ['canvas', 'journal', 'cards', 'groups', 'tags', 'templates', 'archive', 'workspaces', 'links', 'graph', 'space', 'media', 'drawing', 'widgets', 'sync', 'script'];
+const ALL_BUT_WORKSPACE: FeatureId[] = ['canvas', 'journal', 'cards', 'groups', 'tags', 'templates', 'archive', 'reminders', 'workspaces', 'links', 'graph', 'space', 'media', 'drawing', 'widgets', 'sync', 'script'];
 
 export const PROFILES: readonly Profile[] = [
   { id: 'everything', label: 'Everything', description: 'Every feature: canvas pages, cards, journal, links, documents, spreadsheets and scripts.', off: [], workspace: true },

@@ -1,3 +1,4 @@
+import { openReminderForm } from '../../store/reminders';
 import { COARSE } from '../../lib/touch';
 import { currentRoute, navigate } from '../../lib/route';
 import { dateKey } from '../../lib/daily';
@@ -71,6 +72,8 @@ export function buildCommands(): Command[] {
     { id: 'weekly', feature: 'journal', icon: 'calendar', title: 'Review my week…', run: () => openWeekly(route.name === 'library' ? useJournal.getState().date : dateKey()) },
     ...(COARSE ? [] : [{ id: 'shortcuts', icon: 'keyboard' as const, title: 'Keyboard shortcuts', keys: '?', run: openShortcuts }]),
     { id: 'switcher', icon: 'search', title: 'Open quick switcher', keys: `${MOD_LABEL}+O`, run: () => openNav('switcher') },
+    { id: 'reminders', feature: 'reminders', icon: 'bell', title: 'Open reminders', run: () => { setFilter({ kind: 'reminders' }); navigate({ name: 'library' }); } },
+    { id: 'new-reminder', feature: 'reminders', icon: 'bell', title: 'New reminder…', run: () => { setFilter({ kind: 'reminders' }); navigate({ name: 'library' }); openReminderForm(''); } },
     { id: 'archive', feature: 'archive', icon: 'archive', title: 'Open the archive', run: () => { setFilter({ kind: 'archive' }); navigate({ name: 'library' }); } },
     ...workspaceCommands(),
     { id: 'graph', feature: 'graph', icon: 'graph', title: 'Open graph view', run: () => openNav('graph') },

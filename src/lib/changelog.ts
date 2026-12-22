@@ -16,6 +16,7 @@ export const CHANGELOG: Release[] = [
       'One strip of tools for everything on a page, modelled on Sketchpad: Select, Note, List, Table, Frame and More, then Draw (pencil, pen, marker, highlighter), Shapes, Stickers, Fill, Erase and Adjust. The options of the tool in your hand open in one panel beside it, and your last choices are remembered. The separate drawing toolbar and the Done button are gone: Select takes you back to your boxes.',
       'The strip has a Text button (a text box) and a Note button (a small coloured sticky) instead of one Note button, and code boxes can no longer be added (the Code choice is gone from the strip, the / menu, right-click, the note style menu and the key list; a code box already on a page still shows and works). A note’s options box closes when you press anywhere but the box, the strip or a box on the page (or press Esc).',
       'No List button on the strip any more: a note can hold a tick-box list itself (the To-do button on the format bar of a text box or a note: tick a line to strike it through; Markdown exports it as - [x] / - [ ]). A separate list box is still made with the L key, the / menu or the right-click menu, and a repeating list keeps working. The options boxes have no Done button: they close when you press on empty paper (or Esc), and the drawing box closes with Select on the strip or Esc.',
+      'Reminders: a new screen (sidebar, the New menu and Ctrl+P) for things to be told about at a time, like a phone’s task list. Each has words, a day, a time and how often it comes back (never, every day, Monday to Friday, every week, month or year). They are grouped Overdue / Today / Tomorrow / Later / Done; ticking one that repeats moves it to its next time, and any tick-box list item with a reminder shows up there too. You are told on the computer and on the phone the way a list item’s reminder already was.',
       'Every tool has its own options box beside the strip, like the drawing tools: Note (Text, Sticky or Code, and a colour), List (how many items), Table (rows and columns), Frame (title and colour) and Select (pick several, select all, hand, fit the page). Adding a box still takes one click; the box then changes the one you just added and sets what the next one starts as, and shrinking never removes anything you typed.',
       'Drawing keys, like Excalidraw: P starts the pen, R a rectangle, O a circle, A an arrow and E the eraser, from the page (Settings → About → Keyboard shortcuts can change them). The strip’s tooltips show them.',
       'Stickers: stamp an emoji on the page and drag it where you want it. Adjust picks what you drew so you can change its colour, size, fill or delete it.',
@@ -41,7 +42,7 @@ export const CHANGELOG: Release[] = [
     date: '2026-12-06',
     title: 'Reminders on your computer',
     items: [
-      'Reminders set with a to-do item’s bell now also show on a computer while Canvas Notes is running: as a system notification when the window is not in front, or as a message with a Done button when it is.',
+      'Reminders set with a to-do item’s bell now also show on a computer while Second Brain is running: as a system notification when the window is not in front, or as a message with a Done button when it is.',
       'Settings → General → Reminders on this computer switches it on or off, asks the system for permission, and can send a test notification.',
       'A repeating list’s attendance page fits a phone’s screen, its table is sized to its rows, and every entry of the Repeat menu has a picture.',
     ],
@@ -65,7 +66,7 @@ export const CHANGELOG: Release[] = [
     title: 'Home screen widgets, checked on a real phone',
     items: [
       'Tapping a to-do on the widget now works even after the app was cleared from recent apps (some phones then block widget taps); it opens an invisible helper instead.',
-      'The widgets show a real preview in the phone’s widget picker, and Settings → General explains what to do if the “Add” button does nothing (long-press the home screen → Widgets, or allow Canvas Notes to add home screen shortcuts).',
+      'The widgets show a real preview in the phone’s widget picker, and Settings → General explains what to do if the “Add” button does nothing (long-press the home screen → Widgets, or allow Second Brain to add home screen shortcuts).',
       'The sidebar footer says “this phone” on a phone.',
     ],
   },
@@ -75,7 +76,7 @@ export const CHANGELOG: Release[] = [
     title: 'Clearer links and widget windows',
     items: [
       'The Links dialog says what it is doing (“Link this box … to something”), names the box by its first line, and tells you what a click on a row and “A box…” each do.',
-      'A desktop widget window’s “Open in Canvas Notes” button has its own picture (it looked like Export), and a page shown in a widget no longer has the corner map over it.',
+      'A desktop widget window’s “Open in Second Brain” button has its own picture (it looked like Export), and a page shown in a widget no longer has the corner map over it.',
     ],
   },
   {
@@ -106,7 +107,7 @@ export const CHANGELOG: Release[] = [
     date: '2026-11-26',
     title: 'Home screen widgets on Android',
     items: [
-      'Three widgets for the phone’s home screen that work while Canvas Notes is closed: a to-do list (tick things off, add new ones; show everything open or one checklist), a quick note (type without opening the app) and a page (read it at a glance, tap to open).',
+      'Three widgets for the phone’s home screen that work while Second Brain is closed: a to-do list (tick things off, add new ones; show everything open or one checklist), a quick note (type without opening the app) and a page (read it at a glance, tap to open).',
       'What you do on a widget joins your notes the next time you open the app, then syncs as usual. New to-dos with no list of their own, and quick notes, go to the Inbox page.',
       'Add them from Settings → General, or by long-pressing the home screen and choosing Widgets.',
     ],

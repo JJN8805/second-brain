@@ -73,7 +73,7 @@ await fileInput.setInputFiles(gifPath);
 await page.waitForSelector('.cd-cover img');
 check('a GIF is shown as a picture (it animates by itself)', (await page.locator('.cd-cover img').count()) === 1 && (await page.locator('.cd-cover video').count()) === 0);
 const stored = await page.evaluate(async () => {
-  const db = await new Promise((res, rej) => { const r = indexedDB.open('canvas-notes'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  const db = await new Promise((res, rej) => { const r = indexedDB.open('second-brain'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
   const names = [...db.objectStoreNames];
   const all = await new Promise((res) => { const tx = db.transaction(['blobs'].filter((n) => names.includes(n)), 'readonly'); const rq = tx.objectStore('blobs').getAll(); rq.onsuccess = () => res(rq.result); });
   return all.map((b) => ({ type: b.blob?.type ?? b.mime, size: b.blob?.size ?? b.size }));
@@ -89,7 +89,7 @@ const dims = await page.locator('.cd-cover video').evaluate((v) => [v.videoWidth
 check('it is a real playable video (size and length known)', dims[0] === 320 && dims[1] === 240 && dims[2], JSON.stringify(dims));
 await page.screenshot({ path: join(OUT, 'detail-video.png') });
 check('the picture is stored as a video type', (await page.evaluate(async () => {
-  const db = await new Promise((res) => { const r = indexedDB.open('canvas-notes'); r.onsuccess = () => res(r.result); });
+  const db = await new Promise((res) => { const r = indexedDB.open('second-brain'); r.onsuccess = () => res(r.result); });
   const all = await new Promise((res) => { const rq = db.transaction(['blobs'], 'readonly').objectStore('blobs').getAll(); rq.onsuccess = () => res(rq.result); });
   return all.map((b) => b.blob?.type ?? b.mime);
 })).some((t) => /^video\//.test(t)));

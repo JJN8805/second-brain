@@ -72,7 +72,7 @@ const groupRecord = (r: GroupRow): GroupRecord => ({
 });
 
 /** Browser fallback so the UI can be developed with `npm run dev` without Tauri. */
-export async function createWebStorage(dbName = 'canvas-notes'): Promise<NotesStorage> {
+export async function createWebStorage(dbName = 'second-brain'): Promise<NotesStorage> {
   const db = await openDB<Schema>(dbName, 5, {
     upgrade(d, oldVersion, _newVersion, tx) {
       if (oldVersion < 1) {

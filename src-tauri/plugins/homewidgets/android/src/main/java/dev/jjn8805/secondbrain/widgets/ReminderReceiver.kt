@@ -1,4 +1,4 @@
-package dev.jjn8805.canvasnotes.widgets
+package dev.jjn8805.secondbrain.widgets
 
 import android.content.BroadcastReceiver
 import android.content.Context

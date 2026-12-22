@@ -30,7 +30,7 @@ await page.goto(URL);
 await page.waitForSelector('.sidebar');
 // Two pages in Main (one will get a link), one page in a workspace that already exists (as if made on another device).
 await page.evaluate(async () => {
-  const db = await new Promise((res, rej) => { const r = indexedDB.open('canvas-notes'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  const db = await new Promise((res, rej) => { const r = indexedDB.open('second-brain'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
   const now = Date.now();
   const mk = (id, title, extra = {}) => ({ id, etag: 'e' + id, synced: null, deleted: false, title, groupId: null, tags: [], blocks: [], arrows: [], drawing: null, color: null, kind: 'page', dailyDate: null, sheet: null, created: now, updated: now, rev: 1, ...extra });
   const tx = db.transaction(['pages', 'groups'], 'readwrite');

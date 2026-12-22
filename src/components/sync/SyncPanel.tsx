@@ -119,7 +119,7 @@ function LaptopSync() {
 
       {s.serverOn && (
         <div className="sync-steps">
-          <p className="step-lead">On your phone, open Canvas Notes, tap Sync, and enter:</p>
+          <p className="step-lead">On your phone, open Second Brain, tap Sync, and enter:</p>
           <div className="kv">
             <div className="k">Laptop address</div>
             {s.addresses.length ? (
@@ -183,7 +183,7 @@ function LaptopSync() {
   );
 }
 
-/** The address and code as one link, and as a QR code: on the phone's camera app the QR shows the text to copy and paste into Canvas Notes. */
+/** The address and code as one link, and as a QR code: on the phone's camera app the QR shows the text to copy and paste into Second Brain. */
 function PairingLink({ address, code }: { address: string; code: string }) {
   const link = pairingLink(address, code);
   const qr = useMemo(() => {
@@ -208,7 +208,7 @@ function PairingLink({ address, code }: { address: string; code: string }) {
       {qr && (
         <div className="pair-qr">
           <img src={qr} alt="QR code of the pairing link" width={170} height={170} />
-          <p className="muted small-text">Point your phone’s camera at this, copy the text it shows, and paste it into <strong>Sync → Pairing link</strong> in Canvas Notes on the phone. It fills in the address and the code for you.</p>
+          <p className="muted small-text">Point your phone’s camera at this, copy the text it shows, and paste it into <strong>Sync → Pairing link</strong> in Second Brain on the phone. It fills in the address and the code for you.</p>
         </div>
       )}
     </div>
@@ -231,7 +231,7 @@ function PhoneSync() {
       >
         <h2>Connect to your laptop</h2>
         <p>
-          On the laptop, open Canvas Notes, choose Sync and turn on phone sync. It shows the address and pairing code to enter here.
+          On the laptop, open Second Brain, choose Sync and turn on phone sync. It shows the address and pairing code to enter here.
           Both devices need to be on the same Wi-Fi.
         </p>
         <label className="field-label" htmlFor="sync-link">

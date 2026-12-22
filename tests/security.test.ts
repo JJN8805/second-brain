@@ -38,7 +38,7 @@ describe('a backup file is untrusted', () => {
       pages: [],
       images: [
         { id: 'good1', mime: 'image/png', data: 'AAAA' },
-        { id: '../../canvas-notes.db', mime: 'image/png', data: 'AAAA' },
+        { id: '../../second-brain.db', mime: 'image/png', data: 'AAAA' },
         { id: 'good2', mime: 'application/x-sh', data: 'AAAA' },
       ],
     });
@@ -56,10 +56,10 @@ describe('storage refuses unsafe images from a sync peer', () => {
 
   it('writes a normal image but never a file outside the images folder', async () => {
     await store.sync.writeImage({ id: 'fine1', mime: 'image/png', data: btoa('x') });
-    await expect(store.sync.writeImage({ id: '../canvas-notes', mime: 'image/png', data: btoa('pwn') })).rejects.toThrow(/unsafe/);
+    await expect(store.sync.writeImage({ id: '../second-brain', mime: 'image/png', data: btoa('pwn') })).rejects.toThrow(/unsafe/);
     const files = [...fsRoots.get('sec')!.keys()];
     expect(files.some((f) => f.includes('..'))).toBe(false);
     expect(files.some((f) => f.endsWith('fine1.png'))).toBe(true);
-    expect(await store.sync.readImage('../canvas-notes')).toBeNull();
+    expect(await store.sync.readImage('../second-brain')).toBeNull();
   });
 });

@@ -1,6 +1,6 @@
 /**
  * Reminders on a computer (pure). The phone has its own, from native alarms (lib/homeWidgets.ts, plugins/homewidgets); a computer shows
- * them while Canvas Notes is running, from the same list (`remindersBetween`), so the two can never disagree about what is due.
+ * them while Second Brain is running, from the same list (`remindersBetween`), so the two can never disagree about what is due.
  */
 import type { WidgetReminder } from './homeWidgets';
 

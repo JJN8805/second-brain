@@ -116,7 +116,7 @@ await page.screenshot({ path: join(OUT, 'script-doc.png') });
 
 /* ---------- a script from an older version opens as a document, once ---------- */
 await page.evaluate(async () => {
-  const db = await new Promise((res, rej) => { const r = indexedDB.open('canvas-notes'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  const db = await new Promise((res, rej) => { const r = indexedDB.open('second-brain'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
   const now = Date.now();
   const code = 'Title: Night Train\nAuthor: Ada\n\nINT. KITCHEN - MORNING\n\nGrey light. A kettle ticks.\n\nMARA\n(to herself)\nNot today.\n';
   const p = { id: 'oldscript', etag: 'eold', synced: null, deleted: false, title: 'Night Train', groupId: null, tags: [], blocks: [{ id: 's1', type: 'note', style: 'code', x: 0, y: 0, w: 640, h: 600, z: 1, html: '', code, script: { page: true, format: 'screenplay' } }], arrows: [], drawing: null, color: null, kind: 'page', dailyDate: null, sheet: null, created: now, updated: now, rev: 1 };

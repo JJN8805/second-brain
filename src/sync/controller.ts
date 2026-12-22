@@ -235,7 +235,7 @@ export async function connect(address: string, rawCode: string): Promise<boolean
   set({ busy: true, error: '' });
   try {
     const hello = await sender(address, code)<Hello>({ op: 'hello' });
-    if (hello.app !== 'canvas-notes') throw new Error('That address isn’t a Canvas Notes laptop.');
+    if (hello.app !== 'second-brain') throw new Error('That address isn’t a Second Brain laptop.');
     if (peerTooOld(hello)) throw new Error(PEER_TOO_OLD);
     await saveSetting('sync.peerAddress', address.trim());
     await saveSetting('sync.peerCode', code);

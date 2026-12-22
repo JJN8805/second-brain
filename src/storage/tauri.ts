@@ -34,7 +34,7 @@ import {
 // The SQL plugin keeps `sqlite:` databases in the app config directory
 // (~/.config/<identifier>/ on Linux, the app's private storage on Android).
 // Images live beside it in images/.
-const DB_URL = 'sqlite:canvas-notes.db';
+const DB_URL = 'sqlite:second-brain.db';
 const IMG_DIR = 'images';
 const fsOpts = { baseDir: BaseDirectory.AppConfig };
 

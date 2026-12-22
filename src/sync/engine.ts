@@ -26,8 +26,8 @@ export const PROTOCOL_VERSION = 1;
  * device that saves format 2 must not sync with one that only knows format 1 (in either direction). 1 is assumed when a peer says nothing.
  */
 export const DATA_FORMAT = 2;
-export const PEER_TOO_OLD = 'The other device has an older version of Canvas Notes. Update it first, then sync again, so your pages are not shown broken there.';
-export const CLIENT_TOO_OLD = 'The phone has an older version of Canvas Notes. Update it, then sync again.';
+export const PEER_TOO_OLD = 'The other device has an older version of Second Brain. Update it first, then sync again, so your pages are not shown broken there.';
+export const CLIENT_TOO_OLD = 'The phone has an older version of Second Brain. Update it, then sync again.';
 export interface Hello {
   app: string;
   protocol: number;
@@ -87,7 +87,7 @@ export async function handleRequest(store: SyncStore, req: SyncRequest, hooks: S
   if (hooks.minFormat !== undefined && req.op !== 'hello' && (req.format ?? 1) < hooks.minFormat) throw new Error(CLIENT_TOO_OLD);
   switch (req.op) {
     case 'hello':
-      return { app: 'canvas-notes', protocol: PROTOCOL_VERSION, format: DATA_FORMAT } satisfies Hello;
+      return { app: 'second-brain', protocol: PROTOCOL_VERSION, format: DATA_FORMAT } satisfies Hello;
     case 'manifest': {
       await hooks.beforeRead?.();
       const [pages, groups, images] = await Promise.all([store.listMeta('page'), store.listMeta('group'), store.listImageIds()]);

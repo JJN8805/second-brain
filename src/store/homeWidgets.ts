@@ -148,10 +148,10 @@ export async function addHomeWidget(kind: WidgetKind): Promise<void> {
   await queued(publish);
   try {
     const { asked } = await call<{ asked: boolean }>('pin', { kind });
-    if (!asked) toast('Long-press your home screen, choose Widgets, then Canvas Notes.');
+    if (!asked) toast('Long-press your home screen, choose Widgets, then Second Brain.');
   } catch (e) {
     console.error(e);
-    toast('Long-press your home screen, choose Widgets, then Canvas Notes.');
+    toast('Long-press your home screen, choose Widgets, then Second Brain.');
   }
 }
 
@@ -198,7 +198,7 @@ export async function addBoxWidget(pageId: string, blockId: string, kind: 'list'
   if (kind === 'note') await storage.setSetting(BOXES_KEY, JSON.stringify([...now, ref].slice(-30)));
   await queued(publish);
   const byHand = () =>
-    toast(`If no widget appeared, long-press your home screen, choose Widgets, then Canvas Notes, and add the ${kind === 'list' ? '“To-do list”' : '“Page”'} widget: it will show this box (it is ready for 10 minutes).`, undefined, 12000);
+    toast(`If no widget appeared, long-press your home screen, choose Widgets, then Second Brain, and add the ${kind === 'list' ? '“To-do list”' : '“Page”'} widget: it will show this box (it is ready for 10 minutes).`, undefined, 12000);
   try {
     const { asked } = await call<{ asked: boolean }>('pin', { kind, choice: ref });
     if (!asked) return byHand();

@@ -44,7 +44,7 @@ await page.click('.card-detail button:has-text("Done")');
 await page.waitForTimeout(800);
 const planted = await page.evaluate(async () => {
   const req = (r) => new Promise((res, rej) => ((r.onsuccess = () => res(r.result)), (r.onerror = () => rej(r.error))));
-  const db = await req(indexedDB.open('canvas-notes'));
+  const db = await req(indexedDB.open('second-brain'));
   const tx = db.transaction(['pages', 'groups'], 'readwrite');
   const groups = await req(tx.objectStore('groups').getAll());
   const pages = await req(tx.objectStore('pages').getAll());

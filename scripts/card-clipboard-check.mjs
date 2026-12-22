@@ -29,7 +29,7 @@ page.on('pageerror', (e) => errors.push(`exception: ${e.message}`));
 await page.goto(URL);
 await page.waitForSelector('.sidebar');
 await page.evaluate(async () => {
-  const db = await new Promise((res, rej) => { const r = indexedDB.open('canvas-notes'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  const db = await new Promise((res, rej) => { const r = indexedDB.open('second-brain'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
   const now = Date.now();
   const mk = (id, title, extra = {}) => ({ id, etag: 'e' + id, synced: null, deleted: false, title, groupId: null, tags: [], blocks: [], arrows: [], drawing: null, color: null, kind: 'card', dailyDate: null, sheet: null, created: now, updated: now, rev: 1, ...extra });
   const tx = db.transaction(['pages', 'groups'], 'readwrite');
@@ -99,7 +99,7 @@ check('the card details have a Workspace button', (await page.locator('.cd-actio
 await page.screenshot({ path: join(OUT, '3-detail.png') });
 // folders: move a folder with its section and cards to the other workspace
 await page.evaluate(async () => {
-  const db = await new Promise((res, rej) => { const r = indexedDB.open('canvas-notes'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  const db = await new Promise((res, rej) => { const r = indexedDB.open('second-brain'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
   const now = Date.now();
   const mk = (id, title, extra = {}) => ({ id, etag: 'e' + id, synced: null, deleted: false, title, groupId: null, tags: [], blocks: [], arrows: [], drawing: null, color: null, kind: 'card', dailyDate: null, sheet: null, created: now, updated: now, rev: 1, ...extra });
   const tx = db.transaction(['pages', 'groups'], 'readwrite');

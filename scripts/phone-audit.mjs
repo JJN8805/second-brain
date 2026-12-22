@@ -29,7 +29,7 @@ watch(page);
 await page.goto(URL);
 await page.waitForSelector('.phone-tabs');
 await page.evaluate(async () => {
-  const db = await new Promise((res, rej) => { const r = indexedDB.open('canvas-notes'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  const db = await new Promise((res, rej) => { const r = indexedDB.open('second-brain'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
   const now = Date.now();
   const today = new Date().toISOString().slice(0, 10);
   const note = (id, html, x, y, extra = {}) => ({ id, type: 'note', style: 'text', x, y, w: 240, h: 70, z: 1, html, ...extra });
@@ -349,7 +349,7 @@ await page.locator('.sync-btn').first().tap().catch(() => {});
 await page.waitForTimeout(500);
 for (let i = 0; i < 6 && !(await page.locator('#sync-link').count()); i++) { await setSync({ platform: 'mobile', panelOpen: true, connected: false, serverOn: false }); await page.waitForTimeout(500); }
 await audit('sync: the phone panel (not connected)');
-await page.fill('#sync-link', 'canvasnotes://pair?a=10.0.0.5&c=ABCD-EFGH-JKLM-NPQR-STUV').catch(() => {});
+await page.fill('#sync-link', 'secondbrain://pair?a=10.0.0.5&c=ABCD-EFGH-JKLM-NPQR-STUV').catch(() => {});
 await audit('sync: a pairing link pasted');
 await setSync({ connected: true, lastSync: Date.now(), status: 'idle' });
 await audit('sync: connected');
@@ -370,7 +370,7 @@ await audit('drawing mode');
 await closeAny();
 // empty library and empty cards (a new install)
 await fresh('#/');
-await page.evaluate(async () => { const db = await new Promise((res) => { const r = indexedDB.open('canvas-notes'); r.onsuccess = () => res(r.result); }); const tx = db.transaction(['pages'], 'readwrite'); const st = tx.objectStore('pages'); const all = await new Promise((res) => { const q = st.getAll(); q.onsuccess = () => res(q.result); }); for (const p of all) if (p.kind !== 'template') st.delete(p.id); await new Promise((r) => (tx.oncomplete = r)); db.close(); });
+await page.evaluate(async () => { const db = await new Promise((res) => { const r = indexedDB.open('second-brain'); r.onsuccess = () => res(r.result); }); const tx = db.transaction(['pages'], 'readwrite'); const st = tx.objectStore('pages'); const all = await new Promise((res) => { const q = st.getAll(); q.onsuccess = () => res(q.result); }); for (const p of all) if (p.kind !== 'template') st.delete(p.id); await new Promise((r) => (tx.oncomplete = r)); db.close(); });
 await page.reload(); await page.waitForSelector('.phone-tabs'); await page.waitForTimeout(700);
 await audit('empty library');
 await tab('Cards'); await audit('empty cards');

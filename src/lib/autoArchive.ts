@@ -26,15 +26,15 @@ export function parseAuto(raw: string | null | undefined): AutoArchive {
 export const isDue = (cfg: AutoArchive, lastAt: number | null, now: number): boolean => cfg.mode !== 'off' && (lastAt === null || !Number.isFinite(lastAt) || now - lastAt >= INTERVAL[cfg.mode]);
 
 const two = (n: number) => String(n).padStart(2, '0');
-/** `canvas-notes-archive-2026-11-18.zip` (the date on this computer; a second one the same day gets -2, -3…). */
+/** `second-brain-archive-2026-11-18.zip` (the date on this computer; a second one the same day gets -2, -3…). */
 export function archiveName(date: Date, existing: readonly string[] = []): string {
   const day = `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
-  let name = `canvas-notes-archive-${day}.zip`;
-  for (let n = 2; existing.includes(name); n++) name = `canvas-notes-archive-${day}-${n}.zip`;
+  let name = `second-brain-archive-${day}.zip`;
+  for (let n = 2; existing.includes(name); n++) name = `second-brain-archive-${day}-${n}.zip`;
   return name;
 }
 
-export const isArchiveName = (n: string): boolean => /^canvas-notes-archive-\d{4}-\d{2}-\d{2}(-\d+)?\.zip$/.test(n);
+export const isArchiveName = (n: string): boolean => /^(?:second-brain|canvas-notes)-archive-\d{4}-\d{2}-\d{2}(-\d+)?\.zip$/.test(n);
 
 /** The archive files to remove so that only the newest `keep` stay (other files in the folder are never touched). */
 export const toRemove = (names: readonly string[], keep: number): string[] =>

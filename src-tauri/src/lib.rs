@@ -1,4 +1,4 @@
-//! Canvas Notes has little Rust of its own: the UI talks to SQLite and the
+//! Second Brain has little Rust of its own: the UI talks to SQLite and the
 //! file system through the official Tauri plugins, limited by
 //! `capabilities/`. The custom code is the Wi-Fi sync transport (`sync.rs`),
 //! the checks around it (`guard.rs`), desktop widgets with the tray (`widgets.rs`) and the network side of the
@@ -6,11 +6,17 @@
 
 mod ai;
 mod guard;
+#[cfg(desktop)]
+mod migrate;
 mod sync;
 mod widgets;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // First start under the new name: copy the old Second Brain folders across before anything opens the database.
+    #[cfg(desktop)]
+    migrate::run();
+
     let builder = tauri::Builder::default();
 
     // A second copy (say, started from the menu while the login copy runs in the tray) just shows the first one's window.
@@ -29,7 +35,7 @@ pub fn run() {
     let builder = builder.plugin(tauri_plugin_notification::init());
 
     let builder = builder
-        // SQLite database at <app config dir>/canvas-notes.db (schema is created by the UI).
+        // SQLite database at <app config dir>/second-brain.db (schema is created by the UI).
         .plugin(tauri_plugin_sql::Builder::default().build())
         // Image files at <app config dir>/images/.
         .plugin(tauri_plugin_fs::init())
@@ -97,5 +103,5 @@ pub fn run() {
             }
         });
 
-    builder.run(tauri::generate_context!()).expect("error while running Canvas Notes");
+    builder.run(tauri::generate_context!()).expect("error while running Second Brain");
 }

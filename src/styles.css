@@ -2229,3 +2229,28 @@ span.note-title { display: flex; align-items: center; overflow: hidden; white-sp
 .prose ul[data-type='taskList'] li[data-checked='true'] > div { text-decoration: line-through; opacity: 0.6; }
 .prose ul[data-type='taskList'] ul[data-type='taskList'] { margin: 0; }
 @media (pointer: coarse), (max-width: 760px) { .prose ul[data-type='taskList'] li > label input { width: 1.25em; height: 1.25em; } }
+
+/* Reminders screen. */
+.rem-group { margin: 18px 0 6px; }
+.rem-head { display: flex; align-items: baseline; gap: 8px; margin: 0 0 6px; font-size: 13px; font-weight: 650; color: var(--graphite); letter-spacing: 0.02em; text-transform: uppercase; }
+.rem-head span { font-weight: 500; opacity: 0.7; }
+.rem-overdue .rem-head { color: #c0392b; }
+.rem-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-width: 720px; }
+.rem-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; background: var(--sheet); border: 1px solid var(--rule); border-radius: 12px; }
+.rem-row.done .rem-text { text-decoration: line-through; opacity: 0.6; }
+.rem-tick { width: 20px; height: 20px; flex: none; accent-color: var(--accent); cursor: pointer; }
+.rem-main { flex: 1; min-width: 0; display: grid; gap: 2px; text-align: left; background: transparent; border: 0; padding: 2px 0; color: inherit; font: inherit; cursor: pointer; }
+.rem-text { font-weight: 550; overflow-wrap: anywhere; }
+.rem-meta { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; color: var(--graphite); }
+.rem-overdue .rem-when { color: #c0392b; }
+.rem-every { display: inline-flex; align-items: center; gap: 3px; }
+.rem-form { display: grid; gap: 10px; max-width: 720px; padding: 12px; margin: 10px 0; background: var(--sheet); border: 1px solid var(--accent); border-radius: 12px; }
+.rem-when-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.rem-when-row label { display: grid; gap: 3px; font-size: 12px; color: var(--graphite); }
+.rem-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.rem-empty { display: grid; justify-items: center; gap: 8px; padding: 40px 0; color: var(--graphite); }
+@media (max-width: 760px), (pointer: coarse) and (max-height: 520px) {
+  .rem-when-row { grid-template-columns: 1fr; }
+  .rem-tick { width: 26px; height: 26px; }
+  .rem-row { padding: 10px; }
+}

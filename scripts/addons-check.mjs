@@ -676,7 +676,7 @@ await page.waitForSelector('.ai-card[aria-label="Write with AI"]');
 check('Write with AI offers the page as context, with its size', /Use this page as context \(\d[\d,]* characters/.test(await page.locator('.ai-card .ai-share').innerText()));
 await page.click('.ai-suggestion:has-text("Find action items")');
 await page.waitForSelector('.ai-card button:has-text("Insert as checklist")');
-check('the page was sent inside <page> tags with the request (local model, so no question asked)', /<page>\n/.test(inlineCalls.at(-1).messages.at(-1).content) && inlineCalls.at(-1).messages[0].content.includes('Canvas Notes'));
+check('the page was sent inside <page> tags with the request (local model, so no question asked)', /<page>\n/.test(inlineCalls.at(-1).messages.at(-1).content) && inlineCalls.at(-1).messages[0].content.includes('Second Brain'));
 const checklistsBefore = await page.locator('.block.b-checklist').count();
 await page.click('.ai-card button:has-text("Insert as checklist")');
 await page.waitForFunction((n) => document.querySelectorAll('.block.b-checklist').length === n + 1, checklistsBefore, { timeout: 8000 }).then(() => check('"Insert as checklist" makes a checklist with one item per task', true), () => check('"Insert as checklist" makes a checklist with one item per task', false));

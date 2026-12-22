@@ -1,4 +1,4 @@
-package dev.jjn8805.canvasnotes.widgets
+package dev.jjn8805.secondbrain.widgets
 
 import android.app.AlarmManager
 import android.app.Notification
@@ -15,7 +15,7 @@ import android.os.Build
  * and sets the next. One alarm at a time keeps it far below Android's limit and makes a reboot or a time change harmless.
  */
 object Scheduler {
-    const val ACTION = "dev.jjn8805.canvasnotes.widgets.ALARM"
+    const val ACTION = "dev.jjn8805.secondbrain.widgets.ALARM"
     private const val CHANNEL = "cn_reminders"
     /** A reminder the phone slept through (switched off, say) is still shown if it is no older than this; older ones are dropped. */
     private const val LATE_MS = 12L * 60 * 60 * 1000

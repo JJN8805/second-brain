@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "What the main Canvas Notes window may do on every platform: its own database, files in its own folder and files you pick in a save dialog. (Start at login is desktop-only: see desktop.json.)",
+  "description": "What the main Second Brain window may do on every platform: its own database, files in its own folder and files you pick in a save dialog. (Start at login is desktop-only: see desktop.json.)",
   "windows": [
     "main"
   ],

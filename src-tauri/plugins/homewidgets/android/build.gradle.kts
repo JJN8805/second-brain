@@ -6,7 +6,7 @@ plugins {
 }
 
 android {
-    namespace = "dev.jjn8805.canvasnotes.widgets"
+    namespace = "dev.jjn8805.secondbrain.widgets"
     compileSdk = 36
 
     defaultConfig {

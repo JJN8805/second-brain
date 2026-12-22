@@ -31,16 +31,17 @@ const press = (sel) => (PHONE ? page.tap(sel) : page.click(sel));
 
 await page.goto(URL);
 await page.waitForSelector('.sidebar, .phone-tabs');
-await page.evaluate(async () => {
-  const db = await new Promise((res, rej) => { const r = indexedDB.open('canvas-notes'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+await page.evaluate(async (palette) => {
+  const db = await new Promise((res, rej) => { const r = indexedDB.open('second-brain'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
   const now = Date.now();
   const note = (id, html, x, y, extra = {}) => ({ id, type: 'note', style: 'text', x, y, w: 240, h: 70, z: 1, html, ...extra });
   const p = { id: 'rp', etag: 'erp', synced: null, deleted: false, title: 'Rail', groupId: null, tags: [], blocks: [note('n3', '<h1>Reading</h1><p>Papers</p>', 360, 40)], arrows: [], drawing: null, color: null, kind: 'page', dailyDate: null, sheet: null, created: now, updated: now, rev: 1 };
-  const tx = db.transaction(['pages'], 'readwrite');
+  const tx = db.transaction(palette ? ['pages', 'settings'] : ['pages'], 'readwrite');
   tx.objectStore('pages').put(p);
+  if (palette) tx.objectStore('settings').put(palette, 'ui.palette'); // PALETTE=sepia: look at the warm palette
   await new Promise((res) => (tx.oncomplete = res));
   db.close();
-});
+}, process.env.PALETTE || '');
 await page.goto(URL + '/#/page/rp');
 await page.reload();
 await page.waitForTimeout(1500);
@@ -58,7 +59,7 @@ await page.screenshot({ path: join(OUT, '1-rail.png') });
 const scene = async () => {
   await page.waitForTimeout(1300);
   return page.evaluate(async () => {
-    const db = await new Promise((res, rej) => { const r = indexedDB.open('canvas-notes'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+    const db = await new Promise((res, rej) => { const r = indexedDB.open('second-brain'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
     const p = await new Promise((res) => { const g = db.transaction('pages').objectStore('pages').get('rp'); g.onsuccess = () => res(g.result); });
     db.close();
     try { return JSON.parse(p.drawing?.scene ?? '{"elements":[]}').elements.filter((e) => !e.isDeleted); } catch { return []; }

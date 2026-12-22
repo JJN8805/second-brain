@@ -15,7 +15,7 @@ export function buildInfo(): BuildInfo {
   return { version: packageVersion, commit: '', builtAt: '', mode: 'development' };
 }
 
-export const APP_NAME = 'Canvas Notes';
+export const APP_NAME = 'Second Brain';
 
 /** "9 November 2026", or "Unknown" when the date is missing or not a date. */
 export function formatBuildDate(iso: string, locale?: string): string {

@@ -29,7 +29,7 @@ page.on('pageerror', (e) => errors.push(`exception: ${e.message}`));
 await page.goto(URL);
 await page.waitForSelector('.sidebar');
 await page.evaluate(async () => {
-  const db = await new Promise((res, rej) => { const r = indexedDB.open('canvas-notes'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  const db = await new Promise((res, rej) => { const r = indexedDB.open('second-brain'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
   const now = Date.now();
   const note = (id, html, x, y, extra = {}) => ({ id, type: 'note', style: 'text', x, y, w: 240, h: 70, z: 1, html, ...extra });
   const blocks = [
@@ -61,7 +61,7 @@ const setSync = (patch) => page.evaluate(async (p) => { const m = await import('
 await setSync({ platform: 'desktop', panelOpen: true, serverOn: true, addresses: ['10.0.0.5'], code: CODE });
 await page.waitForSelector('.pair-link');
 const text = await page.locator('.pair-text').innerText();
-check('the laptop panel shows the pairing link with its address and code', text === `canvasnotes://pair?a=10.0.0.5&c=${CODE}`, text);
+check('the laptop panel shows the pairing link with its address and code', text === `secondbrain://pair?a=10.0.0.5&c=${CODE}`, text);
 await page.waitForSelector('.pair-qr img');
 check('and a QR code of it', await page.locator('.pair-qr img').evaluate((i) => i.complete && i.naturalWidth > 50 && i.src.startsWith('data:image/')));
 await page.screenshot({ path: join(OUT, 'laptop.png') });

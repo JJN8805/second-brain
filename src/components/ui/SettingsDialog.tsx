@@ -147,7 +147,7 @@ function ProfileTab() {
           ))}
         </div>
         <p>
-          This is a local profile: it lives on this device only and is never sent anywhere, since Canvas Notes has no accounts. Your name shows at the top of the sidebar.
+          This is a local profile: it lives on this device only and is never sent anywhere, since Second Brain has no accounts. Your name shows at the top of the sidebar.
         </p>
       </Section>
     </>
@@ -422,7 +422,7 @@ function DataTab() {
       const text = encrypted ? await encryptBackupText(json, passphrase) : json;
       const bytes = new TextEncoder().encode(text) as Uint8Array<ArrayBuffer>;
       const day = new Date().toISOString().slice(0, 10);
-      const saved = await saveBytes(`canvas-notes-backup-${day}${encrypted ? '-encrypted' : ''}`, 'json', bytes);
+      const saved = await saveBytes(`second-brain-backup-${day}${encrypted ? '-encrypted' : ''}`, 'json', bytes);
       if (saved) toast(`Saved ${backup.pages.length} page${backup.pages.length === 1 ? '' : 's'} to ${saved}`);
     } catch (e) {
       toast(`The backup couldn’t be saved: ${e instanceof Error ? e.message : e}`);
@@ -439,7 +439,7 @@ function DataTab() {
       const backup = await buildBackup(getStorage(), Date.now(), onlyOpenWorkspace ? { workspace: open } : {});
       const day = new Date().toISOString().slice(0, 10);
       const label = onlyOpenWorkspace ? `-${workspaceName(open).replace(/[^A-Za-z0-9_-]+/g, '-').toLowerCase()}` : '';
-      const saved = await saveBytes(`canvas-notes-archive${label}-${day}`, 'zip', backupToZip(backup));
+      const saved = await saveBytes(`second-brain-archive${label}-${day}`, 'zip', backupToZip(backup));
       if (saved) toast(`Saved ${backup.pages.length} page${backup.pages.length === 1 ? '' : 's'} and ${backup.images.length} file${backup.images.length === 1 ? '' : 's'} to ${saved}`);
     } catch (e) {
       toast(`The archive couldn’t be saved: ${e instanceof Error ? e.message : e}`);

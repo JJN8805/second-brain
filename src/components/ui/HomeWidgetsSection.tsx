@@ -18,7 +18,7 @@ export function HomeWidgetsSection() {
   return (
     <section className="hw-section" aria-label="Home screen widgets">
       <h3>Home screen widgets</h3>
-      <p>They work while Canvas Notes is closed. What you do on them joins your notes the next time you open the app.</p>
+      <p>They work while Second Brain is closed. What you do on them joins your notes the next time you open the app.</p>
       <div className="hw-list">
         {WIDGETS.map((w) => (
           <button key={w.kind} className="hw-add" onClick={() => void addHomeWidget(w.kind)}>
@@ -44,7 +44,7 @@ export function HomeWidgetsSection() {
               <Icon name="today" size={22} />
               <span>
                 <strong>Ring on the exact minute</strong>
-                <small>Turn on “Alarms &amp; reminders” for Canvas Notes.</small>
+                <small>Turn on “Alarms &amp; reminders” for Second Brain.</small>
               </span>
             </button>
           </div>
@@ -62,12 +62,12 @@ export function HomeWidgetsSection() {
             <Icon name="settings" size={22} />
             <span>
               <strong>Open the phone’s notification settings</strong>
-              <small>If Android no longer asks, turn Canvas Notes on there.</small>
+              <small>If Android no longer asks, turn Second Brain on there.</small>
             </span>
           </button>
         </div>
       )}
-      <p className="hw-tip">If a button does nothing, long-press an empty spot on your home screen, choose Widgets, then Canvas Notes. Some phones also ask you to allow Canvas Notes to add home screen shortcuts (in the phone's app permissions).</p>
+      <p className="hw-tip">If a button does nothing, long-press an empty spot on your home screen, choose Widgets, then Second Brain. Some phones also ask you to allow Second Brain to add home screen shortcuts (in the phone's app permissions).</p>
     </section>
   );
 }
