@@ -13,6 +13,7 @@ import { get, getStorage, set, setStorage } from './state';
 import { flushAll, flushPage, markDirty, refreshFromDisk } from './save';
 import { mutatePage } from './mutate';
 import { resolveDailyDuplicates } from './pages';
+import { databaseOf, rowOf } from '../../lib/office/database';
 import { parseRoute } from '../../lib/routeParse';
 import { adopt, cleanWorkspaceName, isInScope, listWorkspaces, resolveActive, scopeTo, splitGroups } from '../../lib/workspaces';
 import { MAIN_NAME_KEY, savedWorkspace, stubOf } from './workspaceMemory';
@@ -123,6 +124,10 @@ export function restoreFromTrash(id: string, opts: { quiet?: boolean } = {}) {
     s.trash = s.trash.filter((p) => p.id !== id);
   });
   markDirty(id);
+  // Restoring a database brings back the rows that were trashed with it.
+  if (databaseOf(page)) {
+    for (const r of get().trash.filter((t) => rowOf(t)?.db === id)) restoreFromTrash(r.id, { quiet: true });
+  }
   resolveDailyDuplicates(); // a restored daily page may clash with one made since
   if (!opts.quiet) toast(`Restored “${page.title || 'Untitled'}”`);
 }

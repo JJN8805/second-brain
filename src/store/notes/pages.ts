@@ -3,6 +3,7 @@ import { cleanSheet, sheetForContent } from '../../lib/sheet';
 import { liveDrawing } from '../../lib/drawing';
 import { dailyPageFor, dailyTitle, findDailyDuplicates, SECOND_COPY } from '../../lib/daily';
 import { cloneContent, isTemplate, resolveDailyTemplate, templateFrom } from '../../lib/pages';
+import { rowsOf } from '../../lib/office/database';
 import { isBuiltinTemplateId } from '../../lib/builtinTemplates';
 import { MORE_IDS } from '../../lib/moreTemplates';
 import { setDailyTemplate, usePrefs } from '../prefs';
@@ -180,6 +181,10 @@ export async function deletePage(id: string, opts: { quiet?: boolean } = {}) {
   const page = get().pages[id];
   if (!page) return;
   const snapshot = deepClone(page);
+  // A database takes its rows with it (they are pages of their own that mean nothing without it); Undo brings them back too.
+  const rowIds = rowsOf(get().pages, id).map((r) => r.id);
+  const rowSnaps = rowIds.map((rid) => deepClone(get().pages[rid])).filter(Boolean);
+  for (const rid of rowIds) await deletePage(rid, { quiet: true });
   const t = timers.get(id);
   if (t) clearTimeout(t);
   timers.delete(id);
@@ -202,8 +207,13 @@ export async function deletePage(id: string, opts: { quiet?: boolean } = {}) {
       set((s) => {
         s.pages[id] = { ...snapshot, rev: 0 };
         s.trash = s.trash.filter((p) => p.id !== id);
+        for (const r of rowSnaps) {
+          s.pages[r.id] = { ...r, rev: 0 };
+          s.trash = s.trash.filter((p) => p.id !== r.id);
+        }
       });
       markDirty(id);
+      rowSnaps.forEach((r) => markDirty(r.id));
     },
   });
 }

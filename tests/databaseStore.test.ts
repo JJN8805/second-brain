@@ -7,7 +7,7 @@ import { pageApp } from '../src/lib/office/app';
 import { createOfficePage } from '../src/store/office';
 import { addOption, addProp, addRow, addView, createDatabase, patchView, removeProp, setCell, setRowTitle } from '../src/store/database';
 import { isRowOfPresentDatabase, listedPages } from '../src/lib/pages';
-import { undo, useNotes } from '../src/store/notes';
+import { deletePage, restoreFromTrash, undo, useNotes } from '../src/store/notes';
 
 const pages = () => useNotes.getState().pages;
 
@@ -65,5 +65,22 @@ describe('databases in the store', () => {
     const view = databaseOf(pages()[d.id])!.views.find((v) => v.id === id)!;
     expect(view.filters).toEqual([]);
     expect(view.sorts).toEqual([]);
+  });
+  it('deleting a database trashes its rows too, and restoring it brings them back', async () => {
+    const d = createDatabase('Things');
+    const r1 = addRow(d.id, {}, 'one')!;
+    const r2 = addRow(d.id, {}, 'two')!;
+    const other = createDatabase('Other');
+    const o = addRow(other.id, {}, 'keep')!;
+    const gone = [d, r1, r2].map((p) => JSON.parse(JSON.stringify(pages()[p.id])));
+    await deletePage(d.id);
+    expect(pages()[d.id]).toBeUndefined();
+    expect(pages()[r1.id]).toBeUndefined();
+    expect(pages()[r2.id]).toBeUndefined();
+    expect(pages()[o.id]).toBeDefined(); // another database's row is untouched
+    useNotes.setState({ trash: gone } as never); // this test has no real storage, so the trash list is filled by hand
+    restoreFromTrash(d.id);
+    expect(rowsOf(pages(), d.id).map((r) => r.title).sort()).toEqual(['one', 'two']);
+    expect(useNotes.getState().trash.some((p) => p.id === r1.id)).toBe(false);
   });
 });

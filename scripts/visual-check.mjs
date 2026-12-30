@@ -446,7 +446,7 @@ if (!(await page.locator('text=passphrases didn').count())) problems.push('encry
 await page.keyboard.press('Escape');
 
 // Desktop widgets (layout only: the desktop shell isn't there in a browser)
-const w = await ctx.newPage();
+let w = await ctx.newPage();
 watch(w, 'widget');
 for (const [name, cls, size] of [['text', 'b-text', [420, 260]], ['list', 'b-checklist', [360, 300]], ['table', 'b-table', [460, 340]]]) {
   const id = blocks.find((b) => b[1].includes(cls))?.[0];
@@ -459,6 +459,10 @@ await w.setViewportSize({ width: 560, height: 440 });
 await w.goto(`${URL}/?widget=${pageId}`, { waitUntil: 'domcontentloaded', timeout: 120_000 }); // the dev server is slow to serve the PDF worker the first time; the selector waits below are what matter
 await w.waitForSelector('.widget-body .viewport', { timeout: 120_000 });
 await shot('widget-page', w);
+await w.close(); // a fresh window for this one: the long-lived headless browser runs short of resources (ERR_INSUFFICIENT_RESOURCES) after the many module loads above
+w = await ctx.newPage();
+watch(w, 'widget');
+await w.setViewportSize({ width: 560, height: 440 });
 await w.goto(`${URL}/?widget=${pageId}&block=missing`, { waitUntil: 'domcontentloaded', timeout: 120_000 });
 await w.waitForSelector('.widget-gone', { timeout: 120_000 });
 await shot('widget-deleted', w);
