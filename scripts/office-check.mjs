@@ -35,21 +35,18 @@ await page.waitForSelector('.sidebar >> text=Studio', { timeout: 30000 }).catch(
 check('Workspace is on from the start', (await page.locator('.sidebar >> text=Studio').count()) === 1);
 await page.click('.sidebar >> text=Studio');
 await page.waitForSelector('.office-hub');
-check('the hub offers documents, spreadsheets and scripts, and no presentations', (await page.locator('.office-col').count()) === 3 && (await page.locator('.office-col[aria-label="Presentation"]').count()) === 0);
+check('the hub offers scripts, databases and spreadsheets, and no presentations', (await page.locator('.office-col').count()) === 3 && (await page.locator('.office-col[aria-label="Presentation"]').count()) === 0);
 await page.screenshot({ path: join(OUT, 'hub.png') });
 
 /* ---------- document ---------- */
-await page.click('.office-col[aria-label="Document"] .office-starter:has-text("Report")');
-await page.waitForSelector('.doc-paper');
-check('a document opens as a sheet of paper, not a canvas', (await page.locator('.doc-paper').count()) === 1 && (await page.locator('.canvas, .world').count()) === 0);
-check('the report starter is on the paper', (await page.locator('.doc-paper').innerText()).includes('Summary'));
-await page.locator('.doc-paper .ProseMirror').click();
+await page.click('.office-col[aria-label="Script"] .office-starter:has-text("Report")');
+await page.waitForSelector('.np-editor');
+check('a document opens as a sheet of paper, not a canvas', (await page.locator('.np-editor').count()) === 1 && (await page.locator('.canvas, .world').count()) === 0);
+check('the report starter is on the paper', (await page.locator('.np-editor').innerText()).includes('Summary'));
+await page.locator('.np-editor .ProseMirror').click();
 await page.keyboard.press('Control+End');
 await page.keyboard.type(' Added words here.');
 await page.waitForTimeout(300);
-check('the word count follows what is typed', /\d+ words/.test(await page.locator('.doc-status').innerText()));
-await page.selectOption('select[aria-label="Paper size"]', 'a4');
-check('paper size changes the sheet width', (await page.locator('.doc-paper').evaluate((e) => e.getBoundingClientRect().width)) < 1000);
 await page.screenshot({ path: join(OUT, 'doc.png') });
 await page.click('.ed-export');
 check('a document offers Word, a spreadsheet would not', (await page.locator('.menu >> text=Word document (.docx)').count()) === 1 && (await page.locator('.menu >> text=Excel workbook').count()) === 0);
@@ -107,10 +104,8 @@ await page.goto(URL + '#/');
 await page.waitForSelector('.sidebar');
 await page.click('.sidebar >> text=Studio');
 await page.click('.office-col[aria-label="Script"] .office-starter:has-text("Scene with dialogue")');
-await page.waitForSelector('.doc-paper');
-await page.click('.doc-paper p >> nth=0');
-await page.waitForSelector('.doc-screen .fmt');
-check('a new script is a Word-style document: formatting bar, paper and word count', (await page.locator('.doc-screen .fmt').count()) === 1 && (await page.locator('.doc-paper h2').count()) >= 1 && (await page.locator('.doc-status').innerText()).includes('words'));
+await page.waitForSelector('.np-editor');
+await page.click('.np-editor p >> nth=0');
 check('and has none of the old script layout (no element types, scene list or page marks)', (await page.locator('.sc-screen, .sc-types, .sc-nav').count()) === 0);
 await page.screenshot({ path: join(OUT, 'script-doc.png') });
 
@@ -129,8 +124,8 @@ await page.goto(URL + '#/');
 await page.reload();
 await page.waitForSelector('.sidebar');
 await page.goto(URL + '#/page/oldscript');
-await page.waitForSelector('.doc-paper');
-check('an old script opens as a document with all its words', (await page.locator('.doc-paper h1').innerText()) === 'Night Train' && (await page.locator('.doc-paper').innerText()).includes('Grey light. A kettle ticks.') && (await page.locator('.doc-paper strong').innerText()) === 'MARA');
+await page.waitForSelector('.np-editor');
+check('an old script opens as a document with all its words', (await page.locator('.np-editor h1').first().innerText()) === 'Night Train' && (await page.locator('.np-editor').innerText()).includes('Grey light. A kettle ticks.') && (await page.locator('.np-editor strong').innerText()) === 'MARA');
 await page.screenshot({ path: join(OUT, 'script-upgraded.png') });
 
 /* ---------- opening Word, Excel and CSV files ---------- */
@@ -146,10 +141,10 @@ await page.waitForSelector('.sidebar');
 await page.click('.sidebar >> text=Studio');
 let [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.click('button:has-text("Open a Word file")')]);
 await chooser.setFiles({ name: 'Letter to Sam.docx', mimeType: 'application/octet-stream', buffer: docx });
-await page.waitForSelector('.doc-paper');
+await page.waitForSelector('.np-editor');
 check('a Word file opens as a document named after the file', (await page.locator('.ed-title, input[aria-label="Page title"]').first().inputValue()) === 'Letter to Sam');
-check('its heading and bold text come through', (await page.locator('.doc-paper h1').innerText()) === 'Imported heading' && (await page.locator('.doc-paper strong').innerText()) === 'Bold words');
-check('markup inside the text stays text', (await page.locator('.doc-paper').innerText()).includes('<b>plain</b>') && (await page.locator('.doc-paper b').count()) === 0);
+check('its heading and bold text come through', (await page.locator('.np-editor h1').first().innerText()) === 'Imported heading' && (await page.locator('.np-editor strong').innerText()) === 'Bold words');
+check('markup inside the text stays text', (await page.locator('.np-editor').innerText()).includes('<b>plain</b>') && (await page.locator('.np-editor b').count()) === 0);
 await page.goto(URL + '#/');
 await page.click('.sidebar >> text=Studio');
 [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.click('button:has-text("Open an Excel or CSV file")')]);

@@ -24,7 +24,7 @@ import { TrashView } from './TrashView';
 import { RemindersView } from './RemindersView';
 import { ArchiveView } from './ArchiveView';
 import { Sidebar } from './Sidebar';
-import { Crumbs, GroupCard, GroupsView, TagsView } from './Browse';
+import { Crumbs, GroupCard, GroupsView } from './Browse';
 import { PageCard } from './PageCard';
 import { useAddons } from '../../addons/store';
 import type { AddOnId } from '../../addons/types';
@@ -37,9 +37,7 @@ import { JournalView } from '../journal/JournalView';
 function filterTitle(f: Filter, groups: Group[]): string {
   if (f.kind === 'group') return groupPath(groups, f.id).join(' / ') || 'Group';
   if (f.kind === 'ungrouped') return 'Not in a group';
-  if (f.kind === 'tag') return '#' + f.tag;
   if (f.kind === 'groups') return 'Groups';
-  if (f.kind === 'tags') return 'Tags';
   if (f.kind === 'cards') return 'Cards';
   if (f.kind === 'trash') return 'Trash';
   if (f.kind === 'archive') return 'Archive';
@@ -68,7 +66,6 @@ function useOffScreen(kind: Filter['kind']): boolean {
   const journal = useFeature('journal');
   const cards = useFeature('cards');
   const groups = useFeature('groups');
-  const tags = useFeature('tags');
   const templates = useFeature('templates');
   const archive = useFeature('archive');
   const reminders = useFeature('reminders');
@@ -76,7 +73,6 @@ function useOffScreen(kind: Filter['kind']): boolean {
     (kind === 'journal' && !journal) ||
     (kind === 'cards' && !cards) ||
     ((kind === 'groups' || kind === 'group' || kind === 'ungrouped') && !groups) ||
-    ((kind === 'tags' || kind === 'tag') && !tags) ||
     (kind === 'templates' && !templates) ||
     (kind === 'archive' && !archive) ||
     (kind === 'reminders' && !reminders)
@@ -139,8 +135,8 @@ export function Library() {
   }, []);
 
 
-  // Templates are not pages: they stay out of the list, search, counts and tags.
-  // Daily pages are read in the Journal, so they are not in All pages, the counts, groups or tags.
+  // Templates are not pages: they stay out of the list, search, counts.
+  // Daily pages are read in the Journal, so they are not in All pages, the counts, or groups.
   const all = useMemo(() => listedPages(pages), [pages]);
   const groupIds = useMemo(() => new Set(groups.map((g) => g.id)), [groups]);
 
@@ -150,7 +146,6 @@ export function Library() {
     const inView = all.filter((p) => {
       if (inGroup && !(p.groupId && inGroup.has(p.groupId))) return false;
       if (filter.kind === 'ungrouped' && p.groupId && groupIds.has(p.groupId)) return false;
-      if (filter.kind === 'tag' && !p.tags.includes(filter.tag)) return false;
       return true;
     });
     const out = forgivingSearch(inView, query, groups);
@@ -162,7 +157,7 @@ export function Library() {
 
   const phone = usePhone();
   const selecting = useSelect((s) => s.on);
-  useEffect(() => cancelSelect(), [filter.kind, filter.kind === 'group' ? filter.id : '', filter.kind === 'tag' ? filter.tag : '']); // leaving the screen ends picking
+  useEffect(() => cancelSelect(), [filter.kind, filter.kind === 'group' ? filter.id : '']); // leaving the screen ends picking
   const [moreOpen, setMoreOpen] = useState(false);
   const groupById = useMemo(() => new Map(groups.map((g) => [g.id, g])), [groups]);
   const summaries = useMemo(() => groupSummaries(groups, all), [groups, all]);
@@ -193,8 +188,6 @@ export function Library() {
           <CardsView />
         ) : filter.kind === 'groups' ? (
           <GroupsView summaries={summaries} />
-        ) : filter.kind === 'tags' ? (
-          <TagsView pages={all} />
         ) : (
           <>
         {filter.kind === 'group' && (
@@ -202,7 +195,6 @@ export function Library() {
             trail={[{ label: 'Groups', to: { kind: 'groups' } }, ...groupAncestors(groups, filter.id).map((a) => ({ label: a.name, to: { kind: 'group', id: a.id } as Filter }))]}
           />
         )}
-        {filter.kind === 'tag' && <Crumbs trail={[{ label: 'Tags', to: { kind: 'tags' } }]} />}
         <div className="main-head lib-head">
           <div className="main-title">
             <h1>{filterTitle(filter, groups)}</h1>
@@ -219,7 +211,7 @@ export function Library() {
                 className="field search"
                 type="search"
                 placeholder="Search pages"
-                title="Words must all appear. Narrow with: #tag  has:image  in:groupname  after:2026-01-01  before:2026-02-01  and &quot;exact phrase&quot;"
+                title="Words must all appear. Narrow with: has:image  in:groupname  after:2026-01-01  before:2026-02-01  and &quot;exact phrase&quot;"
                 aria-label="Search pages"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}

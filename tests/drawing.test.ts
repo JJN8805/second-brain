@@ -15,7 +15,7 @@ import type { Page, PageDrawing } from '../src/types';
 
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>';
 const ink = (extra: Partial<PageDrawing> = {}): PageDrawing => ({ scene: '{"elements":[{"id":"e"}]}', preview: SVG, x: -5, y: 20, w: 300, h: 200, ...extra });
-const page = (extra: Partial<Page> = {}): Page => ({ id: 'p', title: 'Sketch', groupId: null, tags: [], blocks: [], arrows: [], created: 1, updated: 1, rev: 0, ...extra });
+const page = (extra: Partial<Page> = {}): Page => ({ id: 'p', title: 'Sketch', groupId: null, blocks: [], arrows: [], created: 1, updated: 1, rev: 0, ...extra });
 
 async function save(s: NotesStorage, p: Page): Promise<Page> {
   const cur = await s.loadPage(p.id);
@@ -62,14 +62,14 @@ describe('page drawing', () => {
   });
 
   it('reads as no drawing from a record sent by an older app version', async () => {
-    const old = { id: 'old', etag: 'e1', deleted: false, title: 'Old', groupId: null, tags: [], blocks: [], arrows: [], created: 1, updated: 1 };
+    const old = { id: 'old', etag: 'e1', deleted: false, title: 'Old', groupId: null, blocks: [], arrows: [], created: 1, updated: 1 };
     await laptop.sync.applyRemoteIf('page', old as PageRecord, null);
     expect((await laptop.loadPage('old'))?.drawing ?? null).toBeNull();
   });
 
   it('keeps a page that only has a drawing from counting as blank', () => {
-    expect(isBlankPage({ title: '', tags: [], blocks: [], arrows: [], drawing: ink() })).toBe(false);
-    expect(isBlankPage({ title: '', tags: [], blocks: [], arrows: [], drawing: null })).toBe(true);
+    expect(isBlankPage({ title: '', blocks: [], arrows: [], drawing: ink() })).toBe(false);
+    expect(isBlankPage({ title: '', blocks: [], arrows: [], drawing: null })).toBe(true);
   });
 
   it('ignores an empty or damaged drawing', () => {

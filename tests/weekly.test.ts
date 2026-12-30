@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildWeekly, MAX_TASKS, MAX_TOUCHED, weekRange, weeklyBlocks } from '../src/lib/weekly';
 import type { Block, ChecklistBlock, Page } from '../src/types';
 
-const page = (id: string, extra: Partial<Page> = {}): Page => ({ id, title: id, groupId: null, tags: [], blocks: [], arrows: [], created: 1, updated: 1, rev: 1, ...extra });
+const page = (id: string, extra: Partial<Page> = {}): Page => ({ id, title: id, groupId: null, blocks: [], arrows: [], created: 1, updated: 1, rev: 1, ...extra });
 const text = (id: string, html: string): Block => ({ id, type: 'note', style: 'text', x: 0, y: 0, w: 300, h: 60, z: 1, html }) as Block;
 const list = (id: string, items: [string, boolean][], track?: ChecklistBlock['track']): ChecklistBlock =>
   ({ id, type: 'checklist', x: 0, y: 0, w: 300, h: 100, z: 1, items: items.map(([t, d], i) => ({ id: `${id}-${i}`, text: t, done: d })), ...(track ? { track } : {}) }) as ChecklistBlock;

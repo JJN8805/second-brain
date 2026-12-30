@@ -8,6 +8,9 @@ import {
   type Camera, type P3, type Projected, type TNode,
 } from '../../../lib/tree3d';
 import { colorVar } from '../../../lib/util';
+import { matchingIds } from '../../../lib/queryRun';
+import { kindOfPage } from '../../../lib/queryRun';
+import { useNotes } from '../../../store/notes';
 import { panBy, zoomAt } from '../../../lib/spaceCamera';
 import { COARSE } from '../../../lib/touch';
 import { TreeList } from './TreeList';
@@ -96,8 +99,18 @@ export function Scene3D({ tree, edges, groups, prefs, here, query, onOpen, onEdg
     return m;
   }, [links]);
   const groupColour = useMemo(() => new Map(groups.map((g) => [`g:${g.id}`, g.color])), [groups]);
-  const dataRef = useRef({ nodes, links, lines, treePos, matches, selected, parentOf, neighbours, here, prefs, network, hier, closed, selectedEdge, groupColour });
-  dataRef.current = { nodes, links, lines, treePos, matches, selected, parentOf, neighbours, here, prefs, network, hier, closed, selectedEdge, groupColour };
+  // Pages a colour group's search matches (worked out when the groups or the pages change, not on every frame).
+  const allPages = useNotes((st) => st.pages);
+  const allGroups = useNotes((st) => st.groups);
+  const queryColour = useMemo(() => {
+    const m = new Map<string, string>();
+    const list = Object.values(allPages);
+    const gs = allGroups;
+    for (const g of [...prefs.colorGroups].reverse()) for (const id of matchingIds(list, gs, g.q, kindOfPage)) m.set(id, g.color);
+    return m;
+  }, [allPages, allGroups, prefs.colorGroups]);
+  const dataRef = useRef({ queryColour, nodes, links, lines, treePos, matches, selected, parentOf, neighbours, here, prefs, network, hier, closed, selectedEdge, groupColour });
+  dataRef.current = { queryColour, nodes, links, lines, treePos, matches, selected, parentOf, neighbours, here, prefs, network, hier, closed, selectedEdge, groupColour };
 
   /** Everything on screen, with where it is: used both to draw and to find what the pointer is over. */
   const projectAll = useCallback((w: number, h: number) => {
@@ -183,7 +196,7 @@ export function Scene3D({ tree, edges, groups, prefs, here, query, onOpen, onEdg
       ctx.stroke();
     }
 
-    // The links you made: solid for box links, dashed for [[text]] links, dotted for tags; arcs over the tree, straight in the network.
+    // The links you made: solid for box links, dashed for [[text]] links; arcs over the tree, straight in the network.
     const bow = d.network ? 0 : 0.22;
     for (const e of d.links) {
       const a = at.get(e.from);
@@ -191,15 +204,15 @@ export function Scene3D({ tree, edges, groups, prefs, here, query, onOpen, onEdg
       if (!a || !b) continue;
       const picked = sameEdge(d.selectedEdge, e) || (hover.current.edge && sameEdge(hover.current.edge, e));
       const on = !!picked || (!!focus && lit.has(e.from) && lit.has(e.to) && (e.from === focus || e.to === focus));
-      ctx.strokeStyle = on ? accent : e.kind === 'tag' ? col('var(--graphite)') : accent;
-      ctx.globalAlpha = picked ? 1 : on ? 0.95 : focus ? 0.06 : e.kind === 'tag' ? 0.3 : e.kind === 'box' ? 0.6 : 0.45;
+      ctx.strokeStyle = on ? accent : accent;
+      ctx.globalAlpha = picked ? 1 : on ? 0.95 : focus ? 0.06 : e.kind === 'box' ? 0.6 : 0.45;
       ctx.lineWidth = d.prefs.linkWidth * (picked ? 2 : 1.2);
-      ctx.setLineDash(e.kind === 'text' ? [6, 4] : e.kind === 'tag' ? [2, 4] : []);
+      ctx.setLineDash(e.kind === 'text' ? [6, 4] : []);
       ctx.beginPath();
       ctx.moveTo(a.at.x, a.at.y);
       ctx.quadraticCurveTo((a.at.x + b.at.x) / 2, (a.at.y + b.at.y) / 2 - Math.hypot(a.at.x - b.at.x, a.at.y - b.at.y) * bow, b.at.x, b.at.y);
       ctx.stroke();
-      if (d.prefs.arrows && e.kind !== 'tag') {
+      if (d.prefs.arrows) {
         // An arrowhead where the line meets the target, pointing along the end of the line.
         const before = along(a.at, b.at, bow, 0.9);
         const ang = Math.atan2(b.at.y - before.y, b.at.x - before.x);
@@ -228,7 +241,7 @@ export function Scene3D({ tree, edges, groups, prefs, here, query, onOpen, onEdg
         node.kind === 'root' ? ink
         : node.kind === 'group' ? col(colorVar(d.groupColour.get(node.id) ?? node.color ?? 'slate'))
         : node.kind === 'heading' ? col('var(--graphite)')
-        : node.kind === 'tag' ? col(colorVar('plum'))
+        : node.pageId && d.queryColour.has(node.pageId) ? col(colorVar(d.queryColour.get(node.pageId)!))
         : node.kind === 'card' ? col(colorVar('ochre'))
         : d.prefs.colorByGroup && parent && d.groupColour.has(parent) ? col(colorVar(d.groupColour.get(parent)!))
         : node.app ? col(colorVar(node.app === 'doc' ? 'ultra' : node.app === 'sheet' ? 'moss' : 'brick'))
@@ -237,7 +250,6 @@ export function Scene3D({ tree, edges, groups, prefs, here, query, onOpen, onEdg
       ctx.beginPath();
       if (node.kind === 'group' || node.kind === 'root') ctx.rect(a.x - r, a.y - r, r * 2, r * 2);
       else if (node.kind === 'card') (ctx.roundRect ? ctx.roundRect(a.x - r, a.y - r, r * 2, r * 2, Math.min(3, r / 2)) : ctx.rect(a.x - r, a.y - r, r * 2, r * 2));
-      else if (node.kind === 'tag') (ctx.moveTo(a.x, a.y - r * 1.2), ctx.lineTo(a.x + r * 1.2, a.y), ctx.lineTo(a.x, a.y + r * 1.2), ctx.lineTo(a.x - r * 1.2, a.y), ctx.closePath());
       else ctx.arc(a.x, a.y, r, 0, Math.PI * 2);
       ctx.fillStyle = colour;
       ctx.fill();
@@ -378,7 +390,7 @@ export function Scene3D({ tree, edges, groups, prefs, here, query, onOpen, onEdg
   }, [prefs.layout, schedule]);
   useEffect(() => {
     schedule();
-  }, [nodes, lines, links, matches, selected, selectedEdge, prefs, schedule]);
+  }, [nodes, lines, links, matches, selected, selectedEdge, prefs, queryColour, schedule]);
 
   // The wheel listener must not be passive, or the page behind scrolls and the browser complains about preventDefault.
   useEffect(() => {
@@ -453,7 +465,7 @@ export function Scene3D({ tree, edges, groups, prefs, here, query, onOpen, onEdg
     else if (n.children.length) toggle(n.id);
   };
   const describe = (n: TNode) =>
-    `${n.label}${n.kind === 'group' ? ' (group)' : n.kind === 'card' ? ' (card)' : n.kind === 'tag' ? ' (tag)' : n.kind === 'heading' ? ' (heading)' : n.app ? ` (${n.app === 'doc' ? 'document' : n.app === 'sheet' ? 'spreadsheet' : 'presentation'})` : ''}`;
+    `${n.label}${n.kind === 'group' ? ' (group)' : n.kind === 'card' ? ' (card)' : n.kind === 'heading' ? ' (heading)' : n.app ? ` (${n.app === 'doc' ? 'document' : n.app === 'sheet' ? 'spreadsheet' : 'presentation'})` : ''}`;
 
   // The hook a browser check uses to find dots and lines (see CLAUDE.md).
   useEffect(() => {

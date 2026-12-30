@@ -10,8 +10,8 @@ describe('feature switches', () => {
     expect(parseDisabled('["journal","nope","journal",3]')).toEqual(['journal']);
     expect(parseDisabled('not json', ['cards'])).toEqual(['cards']);
     expect(parseDisabled('{"a":1}', ['cards'])).toEqual(['cards']);
-    expect(parseDisabled(null, ['tags'])).toEqual(['tags']);
-    expect(parseDisabled('[]', ['tags'])).toEqual([]); // saved "nothing off" beats the build's default
+    expect(parseDisabled(null, ['groups'])).toEqual(['groups']);
+    expect(parseDisabled('[]', ['groups'])).toEqual([]); // saved "nothing off" beats the build's default
   });
   it('a feature that needs another is off when that one is off', () => {
     expect(isFeatureOn(['links'], 'graph')).toBe(false);
@@ -21,7 +21,7 @@ describe('feature switches', () => {
   it('the profiles are what they say', () => {
     const by = (id: string) => PROFILES.find((p) => p.id === id)!;
     expect(by('everything').off).toEqual([]);
-    for (const id of ['office']) for (const f of ['canvas', 'journal', 'cards', 'groups', 'tags', 'templates', 'links', 'graph', 'space', 'media', 'drawing', 'widgets', 'sync']) expect(by(id).off, `${id} ${f}`).toContain(f);
+    for (const id of ['office']) for (const f of ['canvas', 'journal', 'cards', 'groups', 'templates', 'links', 'graph', 'space', 'media', 'drawing', 'widgets', 'sync']) expect(by(id).off, `${id} ${f}`).toContain(f);
     expect(by('office').off).not.toContain('doc');
     expect(by('office').off).not.toContain('sheet');
     expect(PROFILES.map((p) => p.id)).toEqual(['everything', 'office', 'notes']);
@@ -33,13 +33,13 @@ describe('feature switches', () => {
     expect(profileOf(PROFILES[1].off, true)).toBe('office');
     expect(profileOf(PROFILES[1].off, false)).toBe('custom');
     expect(profileOf(['journal'], true)).toBe('custom');
-    expect(profileOf(['doc', 'sheet', 'script'], false)).toBe('notes');
+    expect(profileOf(['doc', 'sheet'], false)).toBe('notes');
   });
-  it('Workspace needs at least one of its three kinds', () => {
+  it('Workspace needs at least one of its two kinds', () => {
     expect(workspaceOn([])).toBe(true);
-    expect(workspaceOn(['doc', 'sheet'])).toBe(true);
-    expect(workspaceOn(['doc', 'sheet'])).toBe(true); // scripts are still on
-    expect(workspaceOn(['doc', 'sheet', 'script'])).toBe(false);
+    expect(workspaceOn(['doc'])).toBe(true);
+    expect(workspaceOn(['sheet'])).toBe(true);
+    expect(workspaceOn(['doc', 'sheet'])).toBe(false);
   });
   it('a build can ship a profile; an unknown or empty one means everything', () => {
     expect(buildProfile('office').id).toBe('office');

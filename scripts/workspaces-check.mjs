@@ -173,14 +173,20 @@ if (dropShown) {
 } else await page.mouse.up();
 
 /* ---- today everywhere, and find everywhere ---- */
-await page.click('.ws-side');
-await page.click('.menu-item:has-text("Today in every workspace")');
+await page.keyboard.press('Control+k');
+await page.waitForSelector('.palette');
+await page.fill('.palette input', 'Today in every workspace');
+await page.waitForTimeout(400);
+await page.locator('.palette-row').getByText('Today in every workspace', { exact: false }).filter({ hasNotText: 'Search every' }).filter({ hasNotText: 'New page' }).filter({ hasNotText: 'quick note' }).first().click();
 await page.waitForSelector('.today-all');
 check('Today in every workspace lists each workspace', (await page.locator('.today-all .ta-desk').count()) >= 2);
 await page.screenshot({ path: join(OUT, '6-today.png') });
 await page.keyboard.press('Escape');
-await page.click('.ws-side');
-await page.click('.menu-item:has-text("Find in every workspace")');
+await page.keyboard.press('Control+k');
+await page.waitForSelector('.palette');
+await page.fill('.palette input', 'Find in every workspace');
+await page.waitForTimeout(400);
+await page.locator('.palette-row').getByText('Find in every workspace', { exact: false }).filter({ hasNotText: 'Search every' }).filter({ hasNotText: 'New page' }).filter({ hasNotText: 'quick note' }).first().click();
 await page.waitForSelector('[aria-label="Search every workspace"]');
 await page.fill('[aria-label="Search every workspace"]', 'lecture');
 await page.waitForTimeout(500);

@@ -1,10 +1,10 @@
 import { memo, useMemo, useRef, useState } from 'react';
-import { Filter, Group, Page } from '../../types';
+import { Filter, Group } from '../../types';
 import { colorVar } from '../../lib/util';
 import { createGroup, deleteGroup, moveGroup, setFilter, setPageGroup, updateGroup } from '../../store/notes';
 import { ask, confirmDanger, openMenu, toast } from '../../store/ui';
 import { validParents, withDescendants } from '../../lib/groups';
-import { searchGroups, searchTags, tagSummaries, type GroupSummary, type TagSort } from '../../lib/browse';
+import { searchGroups, type GroupSummary } from '../../lib/browse';
 import { Icon } from '../ui/Icon';
 import { COARSE, GROUP_MIME, groupChoices, PAGE_MIME } from './shared';
 
@@ -57,7 +57,7 @@ export function openGroupMenu(anchor: HTMLElement, g: Group, groups: Group[], pa
 }
 
 
-/* ---------------- Groups and tags pages ---------------- */
+/* ---------------- Groups page ---------------- */
 
 /** Where you are, as links back up: "Groups / Work / ML projects". */
 export function Crumbs({ trail }: { trail: { label: string; to: Filter }[] }) {
@@ -196,66 +196,6 @@ export function GroupsView({ summaries }: { summaries: GroupSummary[] }) {
               <button className="btn primary" onClick={() => void create()}><Icon name="plus" size={16} />New group</button>
             )}
           </div>
-        </div>
-      )}
-    </>
-  );
-}
-
-export function TagsView({ pages }: { pages: Page[] }) {
-  const [q, setQ] = useState('');
-  const [sort, setSort] = useState<TagSort>('name');
-  const all = useMemo(() => tagSummaries(pages), [pages]);
-  const shown = useMemo(() => searchTags(all, q, sort), [all, q, sort]);
-  const searching = !!q.trim();
-  return (
-    <>
-      <div className="main-head">
-        <div className="main-title">
-          <h1>Tags</h1>
-          <p>
-            {searching ? `${shown.length} of ${all.length} tags match “${q.trim()}”` : `${all.length} tag${all.length === 1 ? '' : 's'}. Open one to see its pages.`}
-          </p>
-        </div>
-        <div className="controls">
-          <label className="search-wrap">
-            <Icon name="search" size={16} />
-            <input
-              className="field search"
-              type="search"
-              placeholder="Search tags"
-              aria-label="Search tags"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-            />
-          </label>
-          <select className="field" aria-label="Sort tags" value={sort} onChange={(e) => setSort(e.target.value as TagSort)}>
-            <option value="name">Name A–Z</option>
-            <option value="count">Most pages</option>
-          </select>
-        </div>
-      </div>
-      {shown.length ? (
-        <div className="bgrid">
-          {shown.map((t) => (
-            <button key={t.tag} className="bcard tagcard" onClick={() => setFilter({ kind: 'tag', tag: t.tag })} aria-label={`Open tag ${t.tag}`}>
-              <span className="bcard-ico"><Icon name="tag" size={20} /></span>
-              <span className="bcard-body">
-                <span className="bcard-title" title={'#' + t.tag}>#{t.tag}</span>
-                <span className="bcard-meta">{t.count} page{t.count === 1 ? '' : 's'}</span>
-              </span>
-            </button>
-          ))}
-        </div>
-      ) : (
-        <div className="empty">
-          <h2>{searching ? 'No tags match your search' : 'No tags yet'}</h2>
-          <p>{searching ? 'Try a different word, or clear the search.' : 'Add tags to a page from its header and they will be listed here.'}</p>
-          {searching && (
-            <div className="row">
-              <button className="btn" onClick={() => setQ('')}>Clear search</button>
-            </div>
-          )}
         </div>
       )}
     </>

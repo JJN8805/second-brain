@@ -11,6 +11,7 @@ import { Overlays } from './components/ui/Overlays';
 import { TemplatePicker } from './components/library/TemplatePicker';
 import { SettingsDialog } from './components/ui/SettingsDialog';
 import { LinkDialog } from './components/nav/LinkDialog';
+import { LinkPreview } from './components/nav/LinkPreview';
 import { TodayAllDialog } from './components/nav/TodayAllDialog';
 import { FindAllDialog } from './components/nav/FindAllDialog';
 import { CardViewHost } from './components/cards/CardViewHost';
@@ -24,10 +25,18 @@ import { useUi } from './store/ui';
 import { initSync } from './sync/controller';
 import { setupDesktopWidgets } from './widgets';
 import { startAutoArchive } from './store/autoArchive';
+import { startMirror } from './store/mirror';
 import { startHomeWidgets } from './store/homeWidgets';
 import { startDesktopReminders } from './store/desktopReminders';
+import { startDeepLinks } from './store/deepLinks';
 import { closeDuePeriods, closeDuePeriodsElsewhere } from './store/repeat';
 import { switchWorkspace } from './store/workspaces';
+import { SplitPane } from './components/editor/SplitPane';
+import { TabStrip, useTabTracking } from './components/editor/TabStrip';
+import { SourceDialog } from './components/editor/SourceDialog';
+import { commandFor } from './lib/commandKeys';
+import { loadCommandKeys, useCommandKeys } from './store/commandKeys';
+import { buildCommands } from './components/nav/commands';
 import { isCaptureShortcut, listWorkspaces, workspaceShortcut } from './lib/workspaces';
 import { quickCaptureFlow } from './components/library/workspaceMenu';
 import { colorVar } from './lib/util';
@@ -37,6 +46,7 @@ export function App() {
   const status = useNotes((s) => s.status);
   const error = useNotes((s) => s.error);
   const route = useRoute();
+  useTabTracking(route.name === 'page' ? route.id : null);
 
   useEffect(() => {
     void initNotes();
@@ -78,6 +88,7 @@ export function App() {
     if (status === 'ready') {
       void startHomeWidgets();
       void startDesktopReminders(); // does nothing except in the desktop app
+      void startDeepLinks(); // so does this: secondbrain:// addresses from other programs
     }
   }, [status]);
 
@@ -151,6 +162,24 @@ export function App() {
     return () => document.removeEventListener('keydown', onKey);
   }, [status]);
 
+  // Your own shortcuts for palette commands (Settings → About → Keyboard shortcuts).
+  useEffect(() => {
+    if (status !== 'ready') return;
+    void loadCommandKeys();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.repeat || e.isComposing) return;
+      const id = commandFor(useCommandKeys.getState().keys, e);
+      if (!id) return;
+      if (useUi.getState().dialog || useDraw.getState().open) return;
+      const cmd = buildCommands().find((c) => c.id === id);
+      if (!cmd) return;
+      e.preventDefault();
+      cmd.run();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [status]);
+
   // The open workspace's colour tints the sidebar's top edge (Main has none), so you can tell the desks apart at a glance.
   const accentRows = useNotes((s) => s.workspaces);
   useEffect(() => {
@@ -161,7 +190,7 @@ export function App() {
 
   // The automatic archive file (laptop app only, and only when switched on in Settings → Data).
   useEffect(() => {
-    if (status === 'ready') startAutoArchive();
+    if (status === 'ready') (startAutoArchive(), startMirror());
   }, [status]);
 
   // Bring back the desktop widgets (laptop app only).
@@ -203,13 +232,19 @@ export function App() {
           </div>
         )}
       >
-        {route.name === 'page' ? <Editor key={route.id} pageId={route.id} /> : <Library />}
+        <TabStrip active={route.name === 'page' ? route.id : null} />
+        <div className="split-host">
+          <div className="split-main">{route.name === 'page' ? <Editor key={route.id} pageId={route.id} /> : <Library />}</div>
+          <SplitPane active={route.name === 'page' ? route.id : null} />
+        </div>
       </ErrorBoundary>
       <SyncPanel />
       <TemplatePicker />
       <SettingsDialog />
       <CardViewHost />
       <LinkDialog />
+      <SourceDialog />
+      <LinkPreview />
       <TodayAllDialog />
       <FindAllDialog />
       <AddonOverlays />

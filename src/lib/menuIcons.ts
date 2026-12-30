@@ -61,7 +61,6 @@ const RULES: [RegExp, IconName][] = [
   [/\b(settings)\b/i, 'settings'],
   [/\bgraph|3d\b/i, 'graph'],
   [/\b(card)\b/i, 'card'],
-  [/\btag/i, 'tag'],
 ];
 
 /** The icon that best says what a menu entry does, or null when none fits. */

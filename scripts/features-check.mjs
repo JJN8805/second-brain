@@ -37,7 +37,7 @@ await page.goto(URL);
 await page.waitForSelector('.sidebar');
 await page.waitForSelector('.sidebar >> text=Studio', { timeout: 30000 });
 const before = await nav();
-check('everything is on at the start', ['Studio', 'Journal', 'All pages', 'Groups', 'Tags', 'Cards', 'Templates', 'Trash'].every((n) => before.includes(n)), before.join(', '));
+check('everything is on at the start', ['Studio', 'Journal', 'All pages', 'Groups', 'Cards', 'Templates', 'Trash'].every((n) => before.includes(n)), before.join(', '));
 
 /* ---- Word and Excel only ---- */
 await openFeatures();
@@ -67,24 +67,24 @@ await page.fill('.palette input', 'graph');
 check('the palette does not offer the graph view', (await page.locator('.palette-row:has-text("graph view")').count()) === 0);
 await page.fill('.palette input', 'card');
 check('or cards', (await page.locator('.palette-row:has-text("card")').count()) === 0);
-await page.fill('.palette input', 'new document');
-check('but it offers a new document', (await page.locator('.palette-row:has-text("New document")').count()) === 1);
+await page.fill('.palette input', 'new script');
+check('but it offers a new script', (await page.locator('.palette-row:has-text("New script")').count()) === 1);
 await page.fill('.palette input', 'new presentation');
 check('and not a new presentation', (await page.locator('.palette-row:has-text("New presentation")').count()) === 0);
 await page.keyboard.press('Escape');
 
-// a document's header has no group, tags, links, template or page-size controls
-await page.click('.office-col[aria-label="Document"] .office-starter:has-text("Report")');
-await page.waitForSelector('.doc-paper');
+// a document's header has no group, links, template or page-size controls
+await page.click('.office-col[aria-label="Script"] .office-starter:has-text("Report")');
+await page.waitForSelector('.np-editor');
 const header = await page.locator('.editor header, .ed-header').first().innerText().catch(() => '');
-check('a document shows no group, tag, template or page-size controls', (await page.locator('.ed-group, .tags-ed, .ed-template, .ed-size, .ed-backlinks').count()) === 0, header.replace(/\n/g, ' | '));
+check('a document shows no group, template or page-size controls', (await page.locator('.ed-group, .ed-template, .ed-size, .ed-backlinks').count()) === 0, header.replace(/\n/g, ' | '));
 check('but still has Outline, History and Export', (await page.locator('.ed-outline, .ed-history, .ed-export').count()) === 3);
 await page.screenshot({ path: join(OUT, 'document-only.png') });
 
 // it all survives a reload
 await page.waitForTimeout(800);
 await page.reload();
-await page.waitForSelector('.doc-paper', { timeout: 60000 });
+await page.waitForSelector('.np-editor', { timeout: 60000 });
 await page.click('.ed-back');
 await page.waitForSelector('.sidebar');
 const after = await nav();

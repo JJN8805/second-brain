@@ -98,8 +98,6 @@ const pageId = (await page.evaluate(() => location.hash)).split('/').pop();
   await page.waitForFunction(() => { const s = document.querySelector('.sheet'); return s && s.getBoundingClientRect().height > s.getBoundingClientRect().width; });
 }
 const blocks = await page.$$eval('.block', (els) => els.map((e) => [e.dataset.id, e.className]));
-const tag = page.locator('.tag-input').first();
-if (await tag.count()) for (const t of ['ideas', 'canvas']) { await tag.fill(t); await tag.press('Enter'); }
 // Audio and PDF boxes: add a real WAV and a real two-page PDF from the toolbar
 await page.setInputFiles('input[accept^="audio"]', { name: 'team_standup.wav', mimeType: 'audio/wav', buffer: wav() });
 await page.waitForSelector('.audio-body audio');
@@ -308,15 +306,9 @@ await page.click('.sidebar >> text=Groups');
 await page.fill('input[aria-label="Search groups"]', 'work ml');
 await shot('groups-search');
 
-// Tags
-await page.click('.sidebar >> text=Tags');
-await shot('tags');
-
-// Page search operators: #tag narrows, an unknown tag empties the list with the helpful empty state
+// Page search operators: an impossible query empties the list with the helpful empty state
 await page.click('.sidebar >> text=All pages');
-await page.fill('input[aria-label="Search pages"]', '#guide');
-await shot('search-tag');
-await page.fill('input[aria-label="Search pages"]', '#nosuchtag has:image after:2020-01-01');
+await page.fill('input[aria-label="Search pages"]', 'nosuchword has:image after:2020-01-01');
 await shot('search-empty');
 if (!(await page.locator('text=No pages match your search').count())) problems.push('search: an impossible query should show "No pages match your search"');
 await page.fill('input[aria-label="Search pages"]', '');
@@ -340,7 +332,7 @@ await page.fill('input[aria-label="Search cards"]', 'basil');
 await shot('cards-search');
 await page.fill('input[aria-label="Search cards"]', '');
 
-// Card folders: make a folder with a section inside, then tag two cards and file one in the section
+// Card folders: make a folder with a section inside, then file one in the section
 await page.click('.cf-new');
 await page.fill('.dialog input', 'Trips');
 await page.keyboard.press('Enter');
@@ -351,25 +343,19 @@ await page.keyboard.press('Enter');
 await page.waitForTimeout(250);
 await shot('cards-folder-with-section');
 await page.click('.cf-root');
-for (const [label, tag] of [['Tokyo', 'travel'], ['Garden', 'plants']]) {
+for (const label of ['Tokyo', 'Garden']) {
   await page.click(`.ctile:has-text("${label}")`);
   await page.waitForSelector('.card-detail');
-  await page.fill('input[aria-label="Add a tag to this card"]', tag);
-  await page.keyboard.press('Enter');
   if (label === 'Tokyo') {
     const opts = await page.locator('select[aria-label^="Folder or section"] option').count();
     if (opts < 3) problems.push('card folders: the folder picker should list Unfiled, Trips and Trips / Europe');
     else await page.selectOption('select[aria-label^="Folder or section"]', { label: 'Trips / Europe' });
-    await shot('card-detail-tags');
+    await shot('card-detail-folder');
   }
   await page.click('.card-detail button:has-text("Done")');
 }
 // the top shows the cards that are not in a folder: Tokyo went into the section
 if ((await page.locator('.cf-main > .cgrid .ctile').count()) !== 2) problems.push('card folders: the top should show the two cards that are not in a folder');
-await page.click('.tagbar button:has-text("#plants")');
-if ((await page.locator('.ctile').count()) !== 1) problems.push('card tags: the #plants chip should leave exactly one card');
-await shot('cards-tag-filter');
-await page.click('.tagbar button:has-text("#plants")');
 // searching at the top looks through every folder and section
 await page.fill('input[aria-label="Search cards"]', 'Tokyo');
 if ((await page.locator('.ctile').count()) !== 1) problems.push('card folders: searching at the top should find a card inside a section');
@@ -488,8 +474,8 @@ await page.keyboard.press('Escape');
 await page.click('.sidebar >> text=Studio');
 await page.waitForSelector('.office-hub');
 await shot('workspace-hub');
-await page.click('.office-col[aria-label="Document"] .office-starter:has-text("Report")');
-await page.waitForSelector('.doc-paper');
+await page.click('.office-col[aria-label="Script"] .office-starter:has-text("Report")');
+await page.waitForSelector('.np-editor');
 await shot('workspace-document');
 await page.goto(URL + '#/');
 await page.click('.sidebar >> text=Studio');
@@ -499,8 +485,20 @@ await shot('workspace-spreadsheet');
 await page.goto(URL + '#/');
 await page.click('.sidebar >> text=Studio');
 await page.click('.office-col[aria-label="Script"] .office-starter:has-text("Scene with dialogue")');
-await page.waitForSelector('.doc-paper');
+await page.waitForSelector('.np-editor');
 await shot('workspace-script');
+// Databases: table, board, calendar
+await page.goto(URL + '#/');
+await page.click('.sidebar >> text=Studio');
+await page.click('.office-col[aria-label="Database"] .office-starter:has-text("Task tracker")');
+await page.waitForSelector('.db-tabs, [role=tablist]');
+await shot('database-table');
+await page.click('[role=tab]:has-text("Board")').catch(() => page.click('button:has-text("Board")'));
+await page.waitForTimeout(300);
+await shot('database-board');
+await page.click('[role=tab]:has-text("Calendar")').catch(() => page.click('button:has-text("Calendar")'));
+await page.waitForTimeout(300);
+await shot('database-calendar');
 // Features: a Word and Excel only copy
 await page.goto(URL + '#/');
 await page.waitForSelector('.sidebar');

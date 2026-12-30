@@ -60,7 +60,7 @@ import type { Page } from '../src/types';
 
 describe('a real page through the page export and into a website', () => {
   const page: Page = {
-    id: 'p', title: 'Trip <plan>', groupId: null, tags: ['travel'], arrows: [], created: 1, updated: 1, rev: 0,
+    id: 'p', title: 'Trip <plan>', groupId: null, arrows: [], created: 1, updated: 1, rev: 0,
     blocks: [
       { id: 'a', type: 'note', style: 'text', x: 0, y: 0, w: 300, h: 80, z: 1, html: '<h2>Packing</h2><p>Bring <strong>warm</strong> clothes</p><ul><li>boots</li></ul>' },
       { id: 'b', type: 'checklist', x: 0, y: 100, w: 300, h: 80, z: 2, items: [{ id: 'i1', text: 'Book train', done: true }, { id: 'i2', text: 'Passport', done: false }] },

@@ -83,7 +83,7 @@ const KIND_LABEL: Record<string, string> = { text: 'text box', sticky: 'sticky n
 export const kindLabel = (b: Block) => KIND_LABEL[kindClass(b)] ?? b.type;
 
 /** The page for the model, one labelled section per box, in reading order. With selected boxes, only those (they keep their labels). */
-export function buildEditableContext(page: Pick<Page, 'title' | 'tags' | 'blocks'>, selectedIds: readonly string[] = [], maxChars = 24000): EditableContext {
+export function buildEditableContext(page: Pick<Page, 'title' | 'blocks'>, selectedIds: readonly string[] = [], maxChars = 24000): EditableContext {
   const ordered = readingOrder(page.blocks);
   const labelOf = new Map<string, string>();
   let n = 0;

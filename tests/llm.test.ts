@@ -137,7 +137,7 @@ describe('explaining errors', () => {
 const text = (id: string, html: string, y = 0, x = 0): Block => ({ id, type: 'note', style: 'text', x, y, w: 200, h: 40, z: 1, html }) as Block;
 describe('what the assistant is shown of a page', () => {
   const page = {
-    title: 'Trip plan', tags: ['travel', 'plan'],
+    title: 'Trip plan',
     blocks: [
       text('b', '<p>Book <b>flights</b></p>', 100),
       text('a', '<p>Intro text</p>', 0),
@@ -148,10 +148,10 @@ describe('what the assistant is shown of a page', () => {
     ],
   };
 
-  it('gives the title, tags and every box in reading order', () => {
+  it('gives the title and every box in reading order', () => {
     const c = buildPageContext(page);
     expect(c.text).toBe(
-      'Title: Trip plan\n\nTags: #travel #plan\n\nIntro text\n\nBook flights\n\n- [x] passport\n- [ ] tickets\n\n| City | Days |\n| Tokyo | 5 |\n\n[Picture: map. Text in it: Shinjuku Station]\n\n[PDF: Itinerary]',
+      'Title: Trip plan\n\nIntro text\n\nBook flights\n\n- [x] passport\n- [ ] tickets\n\n| City | Days |\n| Tokyo | 5 |\n\n[Picture: map. Text in it: Shinjuku Station]\n\n[PDF: Itinerary]',
     );
     expect(c).toMatchObject({ truncated: false, usedSelection: false, blocks: 6 });
   });
@@ -164,7 +164,7 @@ describe('what the assistant is shown of a page', () => {
   });
 
   it('cuts a long page at a word, and says so', () => {
-    const long = { title: '', tags: [], blocks: [text('a', `<p>${'word '.repeat(2000)}</p>`)] };
+    const long = { title: '', blocks: [text('a', `<p>${'word '.repeat(2000)}</p>`)] };
     const c = buildPageContext(long, [], 500);
     expect(c.truncated).toBe(true);
     expect(c.text.length).toBeLessThan(600);
@@ -173,7 +173,7 @@ describe('what the assistant is shown of a page', () => {
   });
 
   it('copes with an empty page', () => {
-    expect(buildPageContext({ title: '', tags: [], blocks: [] })).toMatchObject({ text: '', blocks: 0, truncated: false });
+    expect(buildPageContext({ title: '', blocks: [] })).toMatchObject({ text: '', blocks: 0, truncated: false });
   });
 });
 
@@ -226,7 +226,7 @@ describe('turning an answer into a text box', () => {
 });
 
 describe('text read from pictures is searchable', () => {
-  const withOcr = { id: 'p', title: 'Receipts', groupId: null, tags: [], arrows: [], created: 1, updated: 1, rev: 0, blocks: [{ id: 'i', type: 'image', x: 0, y: 0, w: 1, h: 1, z: 1, imageId: 'f', aspect: 1, ocr: 'TOTAL 42.50 Blue Bottle Coffee' } as Block] } as Page;
+  const withOcr = { id: 'p', title: 'Receipts', groupId: null, arrows: [], created: 1, updated: 1, rev: 0, blocks: [{ id: 'i', type: 'image', x: 0, y: 0, w: 1, h: 1, z: 1, imageId: 'f', aspect: 1, ocr: 'TOTAL 42.50 Blue Bottle Coffee' } as Block] } as Page;
   it('is found by the words in the picture, and not by an empty one', () => {
     expect(blockText(withOcr.blocks[0])).toBe('TOTAL 42.50 Blue Bottle Coffee');
     expect(searchPages([withOcr], 'bottle coffee').map((p) => p.id)).toEqual(['p']);

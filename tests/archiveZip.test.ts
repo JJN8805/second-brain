@@ -5,7 +5,7 @@ import { archiveName, DEFAULT_AUTO, INTERVAL, isArchiveName, isDue, parseAuto, t
 import { bytesToBase64 } from '../src/storage/types';
 import { parseBackup, type Backup } from '../src/lib/backup';
 
-const page = (id: string) => ({ id, etag: 'e', deleted: false, title: id, groupId: null, tags: [], blocks: [], arrows: [], created: 1, updated: 2 }) as unknown as Backup['pages'][number];
+const page = (id: string) => ({ id, etag: 'e', deleted: false, title: id, groupId: null, blocks: [], arrows: [], created: 1, updated: 2 }) as unknown as Backup['pages'][number];
 const bytes = (n: number, seed = 7) => Uint8Array.from({ length: n }, (_, i) => (i * seed + 3) & 255);
 const backup = (): Backup => ({
   format: 'canvas-notes-backup', version: 1, exported: 1700000000000,

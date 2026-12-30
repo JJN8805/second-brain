@@ -20,7 +20,7 @@ import { searchPages } from '../src/lib/search';
 
 const audio = (id: string, fileId: string, extra: Partial<AudioBlock> = {}): AudioBlock => ({ id, type: 'audio', x: 0, y: 0, w: 320, h: 88, z: 1, fileId, name: 'Standup', ...extra });
 const pdf = (id: string, fileId: string, extra: Partial<PdfBlock> = {}): PdfBlock => ({ id, type: 'pdf', x: 0, y: 0, w: 360, h: 480, z: 2, fileId, name: 'Contract', pages: 3, ...extra });
-const page = (id: string, title: string, blocks: Block[] = [], extra: Partial<Page> = {}): Page => ({ id, title, groupId: null, tags: [], blocks, arrows: [], created: 1, updated: 1, rev: 0, ...extra });
+const page = (id: string, title: string, blocks: Block[] = [], extra: Partial<Page> = {}): Page => ({ id, title, groupId: null, blocks, arrows: [], created: 1, updated: 1, rev: 0, ...extra });
 const bytes = (...n: number[]) => new Uint8Array(n);
 
 describe('telling files apart', () => {

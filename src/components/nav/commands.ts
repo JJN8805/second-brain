@@ -32,6 +32,15 @@ import { openFindAll } from '../../store/findAll';
 import { switchWorkspace } from '../../store/workspaces';
 import { pasteHere, usePageClipboard } from '../../store/pageClipboard';
 import { newWorkspaceFlow, quickCaptureFlow } from '../library/workspaceMenu';
+import { closeTabAt, setSidePage, useTabs } from '../../store/tabs';
+import { mergeFlow } from '../../store/extract';
+import { openSourceView } from '../../store/sourceView';
+import { useCommandKeys } from '../../store/commandKeys';
+import { showCombo } from '../../lib/commandKeys';
+import { chooseJsonCanvas } from '../../store/jsonCanvasImport';
+import { deleteSavedMenu } from '../../store/savedSearches';
+import { copyWikiLink } from '../../store/wikiLinks';
+import { copyAppLink, openAppLinkFlow } from '../../store/appLinkUi';
 
 /** "Switch to X" for each other workspace, and a way to make one. */
 function workspaceCommands(): Command[] {
@@ -40,6 +49,9 @@ function workspaceCommands(): Command[] {
   const others = listWorkspaces(st.workspaces, st.mainName).filter((w) => w.id !== open);
   const clip = usePageClipboard.getState().clip;
   return [
+    { id: 'open-json-canvas', feature: 'canvas' as const, icon: 'download' as const, title: 'Open a JSON Canvas file (.canvas)…', run: chooseJsonCanvas },
+    { id: 'delete-saved-search', icon: 'search' as const, title: 'Delete a saved search…', run: () => deleteSavedMenu(document.body) },
+    { id: 'open-app-link', feature: 'links' as const, icon: 'link' as const, title: 'Open a Second Brain link…', run: () => void openAppLinkFlow() },
     ...(clip ? [{ id: 'paste-here', feature: 'workspaces' as const, icon: 'clipboard' as const, title: `Paste ${clip.ids.length} ${clip.noun}${clip.ids.length === 1 ? '' : 's'} here`, run: () => void pasteHere() } satisfies Command] : []),
     ...others.map((w): Command => ({ id: `workspace-${w.id || 'main'}`, feature: 'workspaces', icon: 'pages', title: `Switch to workspace: ${w.name}`, run: () => void switchWorkspace(w.id) })),
     ...listWorkspaces(st.workspaces, st.mainName).map((w): Command => ({ id: `capture-${w.id || 'main'}`, feature: 'workspaces', icon: 'plus', title: `Quick note to ${w.name}…`, run: () => void quickCaptureFlow(w.id) })),
@@ -93,16 +105,6 @@ export function buildCommands(): Command[] {
       title: 'Browse groups',
       run: () => {
         setFilter({ kind: 'groups' });
-        navigate({ name: 'library' });
-      },
-    },
-    {
-      id: 'tags',
-      feature: 'tags',
-      icon: 'tag',
-      title: 'Browse tags',
-      run: () => {
-        setFilter({ kind: 'tags' });
         navigate({ name: 'library' });
       },
     },
@@ -163,10 +165,20 @@ export function buildCommands(): Command[] {
             ? { id: 'restore-page', feature: 'archive' as const, icon: 'archive' as const, title: 'Restore this page from the Archive', run: () => void restorePage(onPage) }
             : { id: 'archive-page', feature: 'archive' as const, icon: 'archive' as const, title: 'Archive this page', run: () => void (archivePage(onPage) && navigate({ name: 'library' })) }]
         : []),
+      { id: 'copy-wiki', feature: 'links' as const, icon: 'link' as const, title: 'Copy a [[link]] to this page', run: () => void copyWikiLink(onPage) },
+      { id: 'copy-app-link', feature: 'links' as const, icon: 'link' as const, title: 'Copy a secondbrain:// address of this page', run: () => void copyAppLink(onPage) },
+      { id: 'source-view', icon: 'edit' as const, title: 'Show this page as Markdown', run: () => openSourceView(onPage) },
+      ...(['doc', 'script'].includes(pageApp(useNotes.getState().pages[onPage]) ?? '') ? [{ id: 'merge-page', icon: 'pages' as const, title: 'Merge this page into another…', run: () => void mergeFlow(onPage) }] : []),
+      { id: 'tab-close', feature: 'tabs' as const, icon: 'close' as const, title: 'Close this tab', run: () => { const next = closeTabAt(onPage, onPage); if (next !== null) navigate(next ? { name: 'page', id: next } : { name: 'library' }); } },
+      ...(useTabs.getState().side ? [{ id: 'side-close', feature: 'tabs' as const, icon: 'close' as const, title: 'Close the page beside', run: () => setSidePage(null) }] : []),
       { id: 'tidy', icon: 'pages', title: 'Tidy this page…', run: () => openTidy(onPage) },
       { id: 'undo', icon: 'undo', title: 'Undo', keys: `${MOD_LABEL}+Z`, run: () => void undo(onPage) },
       { id: 'redo', icon: 'redo', title: 'Redo', keys: `${MOD_LABEL}+Shift+Z`, run: () => void redo(onPage) },
     );
   }
-  return [...list, ...addonCommands(onPage)].filter((c) => !c.feature || featureOn(c.feature));
+  const mine = useCommandKeys.getState().keys;
+  const mac = MOD_LABEL !== 'Ctrl';
+  return [...list, ...addonCommands(onPage)]
+    .filter((c) => !c.feature || featureOn(c.feature))
+    .map((c) => (mine[c.id] ? { ...c, keys: showCombo(mine[c.id], mac) } : c));
 }

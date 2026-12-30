@@ -45,10 +45,10 @@ const open = async (opts) => {
   await page.click('.side-new');
   await page.waitForSelector('.menu');
   const items = await page.locator('.menu .menu-item').allInnerTexts();
-  check('the New menu lists page, card, document, spreadsheet and script', ['Page', 'Card', 'Document', 'Spreadsheet', 'Script'].every((l) => items.some((t) => t.trim().startsWith(l))), items.join('|'));
+  check('the New menu lists page, card, script and spreadsheet', ['Page', 'Card', 'Script', 'Spreadsheet'].every((l) => items.some((t) => t.trim().startsWith(l))), items.join('|'));
   await page.screenshot({ path: join(OUT, 'new-menu.png') });
   await page.click('.menu-item:has-text("Script")');
-  await page.waitForSelector('.doc-paper');
+  await page.waitForSelector('.np-editor');
   check('one click makes a script from the New menu, written in the Word-style editor', true);
   await page.goto(URL + '#/');
   await page.waitForSelector('.sidebar');

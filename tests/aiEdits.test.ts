@@ -6,7 +6,7 @@ const text = (id: string, html: string, y = 0): Block => ({ id, type: 'note', st
 const list = (id: string, y: number): Block =>
   ({ id, type: 'checklist', x: 0, y, w: 200, h: 40, z: 1, items: [{ id: 'i1', text: 'Milk', done: false }, { id: 'i2', text: 'Eggs', done: true }] }) as Block;
 const pic = (id: string, y: number): Block => ({ id, type: 'image', x: 0, y, w: 100, h: 100, z: 1, imageId: 'x', aspect: 1 }) as Block;
-const page = (blocks: Block[]) => ({ title: 'Shopping', tags: [], blocks });
+const page = (blocks: Block[]) => ({ title: 'Shopping', blocks });
 
 describe('what the assistant is shown', () => {
   it('labels each editable box in reading order and keeps real ids out of the text', () => {

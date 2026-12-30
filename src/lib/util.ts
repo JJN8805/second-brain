@@ -19,16 +19,6 @@ export function colorVar(c: GroupColor | NoteColor | string): string {
   return `var(--c-${(GROUP_COLORS as readonly string[]).includes(c) ? c : 'slate'})`;
 }
 
-export function normTag(s: string): string {
-  return s
-    .trim()
-    .replace(/^#+/, '')
-    .toLowerCase()
-    .replace(/\s+/g, '-')
-    .replace(/[^\p{L}\p{N}_\-.]/gu, '')
-    .slice(0, 32);
-}
-
 export function timeAgo(ts: number): string {
   const s = (Date.now() - ts) / 1000;
   if (s < 60) return 'Edited just now';
@@ -46,7 +36,7 @@ export function timeAgo(ts: number): string {
   );
 }
 
-const ALLOWED_TAGS = ['p', 'br', 'strong', 'b', 'em', 'i', 'u', 's', 'code', 'pre', 'h1', 'h2', 'h3', 'ul', 'ol', 'li', 'blockquote', 'a', 'hr', 'span', 'label', 'div', 'input'];
+const ALLOWED_TAGS = ['p', 'br', 'strong', 'b', 'em', 'i', 'u', 's', 'code', 'pre', 'h1', 'h2', 'h3', 'ul', 'ol', 'li', 'blockquote', 'a', 'hr', 'span', 'label', 'div', 'input', 'figure', 'figcaption', 'table', 'thead', 'tbody', 'tr', 'th', 'td'];
 const sanitizeCache = new Map<string, string>();
 // Rich text may carry a font size, colours and alignment as inline styles, and nothing else (see lib/richStyle.ts).
 // (Without a window, as in unit tests, DOMPurify is a stub with no hooks; nothing is rendered there.)
@@ -67,7 +57,7 @@ if (typeof DOMPurify.addHook === 'function') {
 export function sanitizeHtml(html: string): string {
   const hit = sanitizeCache.get(html);
   if (hit !== undefined) return hit;
-  const clean = DOMPurify.sanitize(html, { ALLOWED_TAGS, ALLOWED_ATTR: ['href', 'style', 'type', 'checked', 'data-type', 'data-checked'] });
+  const clean = DOMPurify.sanitize(html, { ALLOWED_TAGS, ALLOWED_ATTR: ['href', 'style', 'type', 'checked', 'data-type', 'data-checked', 'data-callout', 'data-icon', 'data-color', 'data-toggle', 'data-open', 'data-toggle-title', 'data-level', 'data-toc', 'data-columns', 'data-column', 'data-date', 'data-bookmark', 'data-query', 'data-embed', 'data-math', 'data-diagram', 'data-embed-page', 'data-embed-heading', 'data-url', 'data-title', 'data-file', 'data-kind', 'data-name', 'data-subpage', 'data-button', 'data-label', 'data-action', 'data-text', 'data-where', 'data-synced', 'data-synced-page', 'colspan', 'rowspan'] });
   if (sanitizeCache.size > 500) sanitizeCache.clear();
   sanitizeCache.set(html, clean);
   return clean;

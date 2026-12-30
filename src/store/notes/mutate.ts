@@ -27,7 +27,7 @@ export function bumpHistory() {
 /**
  * The one way pages change. `history` controls undo:
  * 'push' = its own undo step, { key } = merged with consecutive edits that share the key,
- * 'none' = not undoable (title, tags, measurements, live drag frames).
+ * 'none' = not undoable (title, measurements, live drag frames).
  */
 export function mutatePage(
   id: string,

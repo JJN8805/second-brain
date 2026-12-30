@@ -6,9 +6,13 @@
 import type { Block, Page, TableBlock, NoteBlock } from '../../types';
 
 /** `script` is a Starter group (script pages are written as documents) and the marker of a script made by an older version, which is turned into a document when opened. */
-export type OfficeApp = 'doc' | 'sheet' | 'script';
+export type OfficeApp = 'doc' | 'sheet' | 'script' | 'database';
 
-export const OFFICE_LABEL: Record<OfficeApp, string> = { doc: 'Document', sheet: 'Spreadsheet', script: 'Script' };
+/** A document and a script are the same thing now (a Notion-style page to write on), called a Script. */
+export const OFFICE_LABEL: Record<OfficeApp, string> = { doc: 'Script', sheet: 'Spreadsheet', script: 'Script', database: 'Database' };
+
+/** The feature switch an app belongs to (a script from an older version is a Script like any other). */
+export const featureOfApp = (app: OfficeApp): 'doc' | 'sheet' | 'database' => (app === 'sheet' ? 'sheet' : app === 'database' ? 'database' : 'doc');
 
 /** The spreadsheet of a spreadsheet page: its table. */
 export const sheetBlock = (blocks: readonly Block[]): TableBlock | undefined => blocks.find((b): b is TableBlock => b.type === 'table' && !!b.calc?.page);
@@ -22,7 +26,8 @@ export const scriptBlock = (blocks: readonly Block[]): NoteBlock | undefined => 
 export function pageApp(page: Pick<Page, 'blocks'> | undefined | null): OfficeApp | null {
   if (!page) return null;
   if (sheetBlock(page.blocks)) return 'sheet';
-  if (docBlock(page.blocks)) return 'doc';
+  const doc = docBlock(page.blocks);
+  if (doc) return doc.doc?.db ? 'database' : 'doc';
   if (scriptBlock(page.blocks)) return 'script';
   return null;
 }

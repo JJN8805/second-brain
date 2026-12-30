@@ -18,7 +18,7 @@ import { NOTE_COLORS, type Block, type Page } from '../src/types';
 const text = (id: string, extra: Partial<Block> = {}) => ({ id, type: 'note', style: 'text', x: 0, y: 0, w: 200, h: 40, z: 1, html: '<p>x</p>', ...extra }) as Block;
 const frame = (id: string, color: string = 'teal') => ({ id, type: 'frame', x: 0, y: 0, w: 300, h: 200, z: 0, title: 'F', color, collapsed: false }) as Block;
 const image = (id: string) => ({ id, type: 'image', x: 0, y: 0, w: 100, h: 100, z: 1, imageId: 'i', aspect: 1 }) as Block;
-const page = (extra: Partial<Page> = {}): Page => ({ id: 'p', title: 'T', groupId: null, tags: [], blocks: [], arrows: [], created: 1, updated: 1, rev: 0, ...extra });
+const page = (extra: Partial<Page> = {}): Page => ({ id: 'p', title: 'T', groupId: null, blocks: [], arrows: [], created: 1, updated: 1, rev: 0, ...extra });
 
 describe('colour logic', () => {
   it('tints ordinary boxes and images, and recolours frames', () => {
@@ -195,7 +195,7 @@ describe('colour storage and sync', () => {
   });
 
   it('reads a record from an older app version (no colour) as having none', async () => {
-    const old = { id: 'old', etag: 'e1', deleted: false, title: 'Old', groupId: null, tags: [], blocks: [], arrows: [], created: 1, updated: 1 };
+    const old = { id: 'old', etag: 'e1', deleted: false, title: 'Old', groupId: null, blocks: [], arrows: [], created: 1, updated: 1 };
     await laptop.sync.applyRemoteIf('page', old as PageRecord, null);
     expect((await laptop.loadPage('old'))?.color ?? null).toBeNull();
   });

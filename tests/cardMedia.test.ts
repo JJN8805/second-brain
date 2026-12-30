@@ -40,7 +40,7 @@ async function device(name: string) {
 }
 const send = <T,>(req: SyncRequest): Promise<T> => handleRequest(laptop.sync, JSON.parse(JSON.stringify(req))).then((r) => JSON.parse(JSON.stringify(r)) as T);
 const sync = () => syncWithLaptop(phone.sync, send);
-const page = (id: string, extra: Partial<Page> = {}): Page => ({ id, title: id, groupId: null, tags: [], blocks: [], arrows: [], created: 1, updated: 1, rev: 0, ...extra });
+const page = (id: string, extra: Partial<Page> = {}): Page => ({ id, title: id, groupId: null, blocks: [], arrows: [], created: 1, updated: 1, rev: 0, ...extra });
 async function save(s: NotesStorage, p: Page): Promise<Page> {
   const cur = await s.loadPage(p.id);
   const res = await s.savePage({ ...p, rev: cur?.rev ?? p.rev });
@@ -112,7 +112,7 @@ describe('a card cover that is a video', () => {
   });
   it('is written to Markdown as a link, not a picture', () => {
     const blocks = withCover(body, { imageId: 'v1', aspect: 2, video: true });
-    const md = pageToMarkdown({ id: 'c', title: 'Clip', groupId: null, tags: [], blocks, arrows: [], created: 1, updated: 1, rev: 0, kind: 'card' } as Page, (b: ImageBlock) => `images/${b.imageId}.mp4`);
+    const md = pageToMarkdown({ id: 'c', title: 'Clip', groupId: null, blocks, arrows: [], created: 1, updated: 1, rev: 0, kind: 'card' } as Page, (b: ImageBlock) => `images/${b.imageId}.mp4`);
     expect(md).toContain('[🎬 Video](images/v1.mp4)');
     expect(md).not.toContain('![');
   });

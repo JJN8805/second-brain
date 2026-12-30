@@ -12,7 +12,7 @@ import { useSelect } from '../../store/librarySelect';
 
 /**
  * The library on a phone: five tabs at the bottom, where the thumb rests (Pages, Journal, **New** in the middle, Cards, More), and the full
- * sidebar as a sheet that slides up from "More" (search, groups, tags, Studio, templates, trash, settings…). New is a tab, not a floating
+ * sidebar as a sheet that slides up from "More" (search, groups, Studio, templates, trash, settings…). New is a tab, not a floating
  * button, so it is on every screen, never covers a list, and opens the one New menu.
  */
 export function PhoneTabs({ pages, groups, filter, more, setMore }: { pages: Page[]; groups: Group[]; filter: Filter; more: boolean; setMore: (open: boolean) => void }) {

@@ -218,7 +218,7 @@ async function syncRound(store: SyncStore, send: Send, report: SyncReport): Prom
           id: newId(),
           title: `${r.title || 'Untitled'} (conflicted copy)`,
           groupId: r.groupId,
-          tags: r.tags,
+          tags: [],
           blocks: r.blocks,
           arrows: r.arrows,
           drawing: r.drawing ?? null,

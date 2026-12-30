@@ -143,7 +143,7 @@ describe('a page made from a template', () => {
     const { MORE_IDS } = await import('../src/lib/moreTemplates');
     const { BUILTIN_IDS } = await import('../src/lib/builtinTemplates');
     const { createPageFromTemplate } = await import('../src/store/notes');
-    const mk = (id: string) => useNotes.setState((s) => ({ pages: { ...s.pages, [id]: { id, kind: 'template', title: id, groupId: null, tags: [], blocks: [text('x', 3000, 100)], arrows: [], created: 1, updated: 1, rev: 1, sheet: null } } }));
+    const mk = (id: string) => useNotes.setState((s) => ({ pages: { ...s.pages, [id]: { id, kind: 'template', title: id, groupId: null, blocks: [text('x', 3000, 100)], arrows: [], created: 1, updated: 1, rev: 1, sheet: null } } }));
     mk(MORE_IDS.mindmap);
     mk(BUILTIN_IDS.meeting);
     expect(createPageFromTemplate(MORE_IDS.mindmap)!.sheet).toBeNull();

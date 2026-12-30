@@ -2,7 +2,8 @@
 import type { Block, CalcMeta, NoteBlock, Page, TableBlock } from '../types';
 import { sheetBlock, docBlock, type OfficeApp } from '../lib/office/app';
 import type { GridState } from '../lib/office/sheetModel';
-import { DOC_WIDTH, starterById, startersFor, type Starter } from '../lib/office/starters';
+import { starterById, startersFor, type Starter } from '../lib/office/starters';
+import { withLook, type DocLook } from '../lib/office/docLook';
 import { newId } from '../lib/util';
 import { createPage, updateBlock, useNotes } from './notes';
 
@@ -62,11 +63,24 @@ export function setFreeze(pageId: string, rows: number) {
 
 /* ---------------- documents ---------------- */
 
-export function setDocSize(pageId: string, size: 'letter' | 'a4') {
+/** Changes how a script page looks (full width, small text, font); the other choices stay. */
+export function setDocLook(pageId: string, change: Partial<DocLook>) {
   const doc = docBlock(useNotes.getState().pages[pageId]?.blocks ?? []);
   if (!doc) return;
   updateBlock<NoteBlock>(pageId, doc.id, (b) => {
-    b.doc = { page: true, size };
-    b.w = DOC_WIDTH[size];
-  });
+    b.doc = withLook(b.doc ?? { page: true }, change);
+  }, { history: 'none' });
+}
+
+/** Locks or unlocks a script page (read only while locked). Kept out of undo: it is a choice about the page, not an edit of it. */
+export function setDocLocked(pageId: string, locked: boolean) {
+  const doc = docBlock(useNotes.getState().pages[pageId]?.blocks ?? []);
+  if (!doc) return;
+  updateBlock<NoteBlock>(pageId, doc.id, (b) => {
+    if (!b.doc) return;
+    const next = { ...b.doc };
+    if (locked) next.locked = true;
+    else delete next.locked;
+    b.doc = next;
+  }, { history: 'none' });
 }

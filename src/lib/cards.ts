@@ -1,6 +1,6 @@
 /** Cards: a label, a cover picture and details. A card is a page of its own kind, so it is stored, synced and backed up like one. */
 import type { Block, ImageBlock, NoteBlock, Page } from '../types';
-import { blockText, newId, normTag } from './util';
+import { blockText, newId } from './util';
 
 export const COVER_W = 320;
 const GAP = 24;
@@ -61,30 +61,12 @@ export function withCover(blocks: Block[], cover: { imageId: string; aspect: num
   return next;
 }
 
-/**
- * Cards whose label, details or tags contain every word of the query, in the order given.
- * A word written `#garden` or `tag:garden` is different: it must be exactly one of the card's tags.
- */
+/** Cards whose label or details contain every word of the query, in the order given. */
 export function searchCards(cards: Page[], query: string): Page[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return cards;
-  const wantTags: string[] = [];
-  const wantText: string[] = [];
-  for (const w of words) {
-    const m = w.match(/^(?:#|tag:)(.*)$/);
-    if (!m) wantText.push(w);
-    else if (normTag(m[1])) wantTags.push(normTag(m[1]));
-  }
   return cards.filter((c) => {
-    if (!wantTags.every((t) => c.tags.includes(t))) return false;
-    const hay = `${cardLabel(c)} ${cardText(c)} ${c.tags.join(' ')}`.toLowerCase();
-    return wantText.every((w) => hay.includes(w));
+    const hay = `${cardLabel(c)} ${cardText(c)}`.toLowerCase();
+    return words.every((w) => hay.includes(w));
   });
-}
-
-/** The tags used by these cards with how many cards have each, most used first. */
-export function cardTagCounts(cards: Page[]): { tag: string; count: number }[] {
-  const n = new Map<string, number>();
-  for (const c of cards) for (const t of new Set(c.tags)) n.set(t, (n.get(t) ?? 0) + 1);
-  return [...n].map(([tag, count]) => ({ tag, count })).sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
 }

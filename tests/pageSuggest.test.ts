@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { linkText, suggestPages, wikiTrigger } from '../src/lib/pageSuggest';
 import type { Page } from '../src/types';
 
-const page = (id: string, title: string, o: Partial<Page> = {}): Page => ({ id, title, groupId: null, tags: [], blocks: [], arrows: [], created: 1, updated: 1, rev: 1, ...o });
+const page = (id: string, title: string, o: Partial<Page> = {}): Page => ({ id, title, groupId: null, blocks: [], arrows: [], created: 1, updated: 1, rev: 1, ...o });
 const map = (...ps: Page[]) => Object.fromEntries(ps.map((p) => [p.id, p]));
 
 describe('the [[ page picker', () => {

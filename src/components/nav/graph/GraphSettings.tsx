@@ -1,17 +1,15 @@
 import type { Group } from '../../../types';
 import { DEFAULT_FORCES } from '../../../lib/graphSim';
-import type { GraphPrefs } from '../../../lib/graphPrefs';
+import { GRAPH_COLORS, MAX_COLOR_GROUPS, type GraphPrefs } from '../../../lib/graphPrefs';
+import { colorVar } from '../../../lib/util';
 import { groupTree } from '../../../lib/groups';
 import { setGraphPrefs } from '../../../store/graphPrefs';
 
 interface Props {
   prefs: GraphPrefs;
   groups: Group[];
-  tags: string[];
   groupId: string;
   setGroupId: (v: string) => void;
-  tag: string;
-  setTag: (v: string) => void;
   /** The page the graph was opened from, if any (the local graph is around it). */
   hasHere: boolean;
   depth: 0 | 1 | 2 | 3;
@@ -31,13 +29,12 @@ const Slider = ({ label, value, min, max, step, set }: { label: string; value: n
 );
 
 /** The side panel, as in Obsidian: what to show, how it looks, and (for the network) how hard the forces pull and push. */
-export function GraphSettings({ prefs, groups, tags, groupId, setGroupId, tag, setTag, hasHere, depth, setDepth }: Props) {
+export function GraphSettings({ prefs, groups, groupId, setGroupId, hasHere, depth, setDepth }: Props) {
   const network = prefs.layout === 'network';
   return (
     <aside className="graph-panel" aria-label="Graph settings">
       <section>
         <h3>Filters</h3>
-        <Check label="Tags" on={prefs.tags} set={(tags) => setGraphPrefs({ tags })} />
         <Check label="Orphans" on={prefs.orphans} set={(orphans) => setGraphPrefs({ orphans })} />
         <Check label="Cards" on={prefs.cards} set={(cards) => setGraphPrefs({ cards })} />
         <Check label="Box links" on={prefs.boxes} set={(boxes) => setGraphPrefs({ boxes })} />
@@ -47,10 +44,6 @@ export function GraphSettings({ prefs, groups, tags, groupId, setGroupId, tag, s
           {groupTree(groups).map((r) => (
             <option key={r.group.id} value={r.group.id}>{'  '.repeat(r.depth)}{r.group.name}</option>
           ))}
-        </select>
-        <select className="field" aria-label="Only this tag" value={tag} onChange={(e) => setTag(e.target.value)}>
-          <option value="">All tags</option>
-          {tags.map((t) => <option key={t} value={t}>#{t}</option>)}
         </select>
         {hasHere && (
           <select className="field" aria-label="How much to show" value={depth} onChange={(e) => setDepth(Number(e.target.value) as 0 | 1 | 2 | 3)}>
@@ -73,6 +66,34 @@ export function GraphSettings({ prefs, groups, tags, groupId, setGroupId, tag, s
         <Check label="Link lines" on={prefs.showLinks} set={(showLinks) => setGraphPrefs({ showLinks })} />
         <Check label="Arrows" on={prefs.arrows} set={(arrows) => setGraphPrefs({ arrows })} />
         <Check label="Colour by group" on={prefs.colorByGroup} set={(colorByGroup) => setGraphPrefs({ colorByGroup })} />
+        <div className="gp-colorgroups">
+          <h3>Colour groups</h3>
+          <p className="muted">Pages that match a search get a colour (for example path:Work, is:script, -draft). The first match wins.</p>
+          {prefs.colorGroups.map((g, i) => (
+            <div key={i} className="gp-cg">
+              <span className="gp-cg-dot" style={{ background: colorVar(g.color) }} aria-hidden="true" />
+              <input
+                className="field"
+                aria-label={`Search for colour group ${i + 1}`}
+                placeholder="path:Work"
+                value={g.q}
+                maxLength={200}
+                onChange={(e) => setGraphPrefs({ colorGroups: prefs.colorGroups.map((x, j) => (j === i ? { ...x, q: e.target.value } : x)) })}
+              />
+              <select
+                aria-label={`Colour of group ${i + 1}`}
+                value={g.color}
+                onChange={(e) => setGraphPrefs({ colorGroups: prefs.colorGroups.map((x, j) => (j === i ? { ...x, color: e.target.value } : x)) })}
+              >
+                {GRAPH_COLORS.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+              <button className="btn" aria-label={`Remove colour group ${i + 1}`} onClick={() => setGraphPrefs({ colorGroups: prefs.colorGroups.filter((_, j) => j !== i) })}>×</button>
+            </div>
+          ))}
+          {prefs.colorGroups.length < MAX_COLOR_GROUPS && (
+            <button className="btn" onClick={() => setGraphPrefs({ colorGroups: [...prefs.colorGroups, { q: '', color: GRAPH_COLORS[prefs.colorGroups.length % GRAPH_COLORS.length] }] })}>Add a colour group</button>
+          )}
+        </div>
         <Check label="Turn slowly" on={prefs.autoRotate} set={(autoRotate) => setGraphPrefs({ autoRotate })} />
         <Slider label="Names appear when closer" value={prefs.labelZoom} min={0} max={3} step={0.1} set={(labelZoom) => setGraphPrefs({ labelZoom })} />
         <Slider label="Dot size" value={prefs.nodeScale} min={0.5} max={2.5} step={0.1} set={(nodeScale) => setGraphPrefs({ nodeScale })} />

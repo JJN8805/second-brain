@@ -2,11 +2,12 @@
  * The ways to start a Workspace page (pure): blank, or from a ready-made starter. Each builds the boxes of a new page; the ids come
  * from `prefix`, so the same starter built twice gives the same ids (the Workspace uses that to ship them as templates too).
  */
-import type { CellFormat, NoteColor, TableBlock, NoteBlock } from '../../types';
+import type { CellFormat, DatabaseDef, NoteColor, TableBlock, NoteBlock } from '../../types';
 import { builder, type Built } from '../templateKit';
 import type { OfficeApp } from './app';
 import { ensureSize } from './sheetModel';
 import { cellName } from './formula';
+import { blankDatabase, OPTION_COLORS } from './database';
 import { SCRIPT_STARTERS } from '../script/starters';
 
 export interface Starter {
@@ -28,6 +29,40 @@ function docPage(prefix: string, title: string, html: string): Built {
 }
 
 const BLANK_DOC = '<p></p>';
+
+function dbPage(prefix: string, title: string, def: DatabaseDef): Built {
+  const b = builder(prefix);
+  b.add({ type: 'note', style: 'text', x: 0, y: 0, w: DOC_WIDTH.letter, h: 600, html: '<p></p>', doc: { page: true, db: def } } as never);
+  return { title, blocks: b.blocks, arrows: [] };
+}
+const opt = (id: string, name: string, color: string) => ({ id, name, color });
+const TASKS: DatabaseDef = {
+  props: [
+    { id: 'p1', name: 'Status', type: 'select', options: [opt('o1', 'Not started', OPTION_COLORS[0]), opt('o2', 'In progress', OPTION_COLORS[5]), opt('o3', 'Done', OPTION_COLORS[4])] },
+    { id: 'p2', name: 'Priority', type: 'select', options: [opt('o1', 'High', OPTION_COLORS[2]), opt('o2', 'Medium', OPTION_COLORS[3]), opt('o3', 'Low', OPTION_COLORS[0])] },
+    { id: 'p3', name: 'Due', type: 'date' },
+    { id: 'p4', name: 'Done on', type: 'date' },
+  ],
+  views: [
+    { id: 'v1', name: 'All tasks', kind: 'table', filters: [], sorts: [{ prop: 'p3' }] },
+    { id: 'v2', name: 'Board', kind: 'board', filters: [], sorts: [], group: 'p1' },
+    { id: 'v3', name: 'Calendar', kind: 'calendar', filters: [], sorts: [], date: 'p3' },
+  ],
+  auto: [{ id: 'a1', when: 'p1', becomes: 'o3', then: 'p4', set: 'today' }],
+};
+const READING: DatabaseDef = {
+  props: [
+    { id: 'p1', name: 'Author', type: 'text' },
+    { id: 'p2', name: 'Status', type: 'select', options: [opt('o1', 'To read', OPTION_COLORS[0]), opt('o2', 'Reading', OPTION_COLORS[5]), opt('o3', 'Finished', OPTION_COLORS[4])] },
+    { id: 'p3', name: 'Rating', type: 'number' },
+    { id: 'p4', name: 'Link', type: 'url' },
+  ],
+  views: [
+    { id: 'v1', name: 'Library', kind: 'gallery', filters: [], sorts: [] },
+    { id: 'v2', name: 'Table', kind: 'table', filters: [], sorts: [{ prop: 'title' }] },
+    { id: 'v3', name: 'By status', kind: 'board', filters: [], sorts: [], group: 'p2' },
+  ],
+};
 
 const REPORT = `<h1>Report title</h1><p><em>Prepared by … · Date …</em></p>
 <h2>Summary</h2><p>Write the main finding in two or three sentences. A reader who stops here should still know what to do.</p>
@@ -112,11 +147,14 @@ function gradebook(prefix: string): Built {
 }
 
 export const STARTERS: Starter[] = [
-  ...SCRIPT_STARTERS.map((s): Starter => ({ id: s.id, app: 'script', title: s.title, description: s.description, build: (p) => docPage(p, s.pageTitle, s.html) })),
-  { id: 'doc-blank', app: 'doc', title: 'Blank document', description: 'An empty page to write on.', build: (p) => docPage(p, 'Untitled document', BLANK_DOC) },
+  { id: 'doc-blank', app: 'doc', title: 'Blank script', description: 'An empty page: press / for headings, lists, to-dos, callouts and more.', build: (p) => docPage(p, '', BLANK_DOC) },
+  ...SCRIPT_STARTERS.map((s): Starter => ({ id: s.id, app: 'doc', title: s.title, description: s.description, build: (p) => docPage(p, s.pageTitle, s.html) })),
   { id: 'doc-report', app: 'doc', title: 'Report', description: 'Summary, findings and recommendations.', build: (p) => docPage(p, 'Report', REPORT) },
   { id: 'doc-letter', app: 'doc', title: 'Letter', description: 'A formal letter with the usual layout.', build: (p) => docPage(p, 'Letter', LETTER) },
   { id: 'doc-minutes', app: 'doc', title: 'Meeting minutes', description: 'Who came, what was decided, who does what.', build: (p) => docPage(p, 'Meeting minutes', MINUTES) },
+  { id: 'db-blank', app: 'database', title: 'Blank database', description: 'Properties and rows with table, board and calendar views.', build: (p) => dbPage(p, 'Untitled database', blankDatabase()) },
+  { id: 'db-tasks', app: 'database', title: 'Task tracker', description: 'Status, priority and due date; a board, a calendar, and "done on" set for you.', build: (p) => dbPage(p, 'Tasks', TASKS) },
+  { id: 'db-reading', app: 'database', title: 'Reading list', description: 'Books and articles as a gallery, a table and a board by status.', build: (p) => dbPage(p, 'Reading list', READING) },
   { id: 'sheet-blank', app: 'sheet', title: 'Blank spreadsheet', description: 'Rows and columns with formulas.', build: (p) => sheetPage(p, 'Untitled spreadsheet', [['']], {}) },
   { id: 'sheet-budget', app: 'sheet', title: 'Monthly budget', description: 'Planned against actual, with totals.', build: budget },
   { id: 'sheet-tracker', app: 'sheet', title: 'Task tracker', description: 'Tasks, owners and a live count of what is done.', build: tracker },

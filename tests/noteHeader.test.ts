@@ -91,7 +91,7 @@ describe('changing the style of a box with a header', () => {
 });
 
 describe('Markdown export', () => {
-  const page = (b: NoteBlock): Page => ({ id: 'p', title: 'T', groupId: null, tags: [], blocks: [b as Block], arrows: [], created: 1, updated: 1, rev: 0 });
+  const page = (b: NoteBlock): Page => ({ id: 'p', title: 'T', groupId: null, blocks: [b as Block], arrows: [], created: 1, updated: 1, rev: 0 });
   it('writes the header as a bold line above the text', () => {
     const md = pageToMarkdown(page(note({ header: 'Shopping', html: '<p>Milk</p>' })), () => '');
     expect(md).toContain('**Shopping**\n\nMilk');

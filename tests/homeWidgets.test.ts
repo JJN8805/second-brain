@@ -4,7 +4,7 @@ import { dateKey } from '../src/lib/daily';
 import type { Block, Page } from '../src/types';
 
 const list = (id: string, items: [string, string, boolean][], extra: object = {}): Block => ({ id, type: 'checklist', x: 0, y: 0, w: 200, h: 50, z: 1, items: items.map(([i, text, done]) => ({ id: i, text, done })), ...extra }) as Block;
-const page = (id: string, title: string, blocks: Block[], extra: Partial<Page> = {}): Page => ({ id, title, groupId: null, tags: [], blocks, arrows: [], created: 1, updated: 1, rev: 1, sheet: null, ...extra });
+const page = (id: string, title: string, blocks: Block[], extra: Partial<Page> = {}): Page => ({ id, title, groupId: null, blocks, arrows: [], created: 1, updated: 1, rev: 1, sheet: null, ...extra });
 const at = Date.now();
 const today = dateKey();
 let n = 0;

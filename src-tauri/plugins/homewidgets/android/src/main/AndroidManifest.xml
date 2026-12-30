@@ -40,5 +40,13 @@
         <activity android:name=".InputActivity" android:exported="false" android:excludeFromRecents="true" android:taskAffinity="" android:theme="@style/CnWidgetDialog" android:windowSoftInputMode="stateVisible|adjustResize" />
         <activity android:name=".ToggleActivity" android:exported="false" android:excludeFromRecents="true" android:taskAffinity="" android:noHistory="true" android:theme="@style/CnTrampoline" />
         <activity android:name=".OpenActivity" android:exported="false" android:excludeFromRecents="true" android:taskAffinity="" android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <!-- Share target: text from other apps goes to the Inbox as a quick note. Exported on purpose; it only queues a capture. -->
+        <activity android:name=".ShareActivity" android:exported="true" android:excludeFromRecents="true" android:taskAffinity="" android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
     </application>
 </manifest>

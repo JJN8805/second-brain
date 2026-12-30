@@ -4,7 +4,7 @@ import { hasPageText } from '../src/addons/ai/chat';
 import type { Block, Page } from '../src/types';
 
 const text = (id: string, html: string): Block => ({ id, type: 'note', style: 'text', x: 0, y: 0, w: 300, h: 60, z: 1, html }) as Block;
-const page = (id: string, title: string, blocks: Block[], extra: Partial<Page> = {}): Page => ({ id, title, groupId: null, tags: [], blocks, arrows: [], created: 1, updated: 1, rev: 1, ...extra });
+const page = (id: string, title: string, blocks: Block[], extra: Partial<Page> = {}): Page => ({ id, title, groupId: null, blocks, arrows: [], created: 1, updated: 1, rev: 1, ...extra });
 
 const pages = [
   page('page-kyoto-17', 'Kyoto trip', [text('box-kyoto-a1', '<p>We booked the Kyoto ryokan for three nights in April. Flights land on the 4th.</p>'), text('box-kyoto-b2', '<p>Pack a rain jacket.</p>')]),

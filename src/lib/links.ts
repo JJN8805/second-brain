@@ -9,6 +9,7 @@ import { withDescendants } from './groups';
 import { blockPlainText, extractLinks, htmlToText } from './pageText';
 import { boxEdges, incomingLinks, pageLabel } from './boxLinks';
 import { isArchived, kindOf, libraryPages } from './pages';
+import { nameIndex, resolveWiki, type Wiki } from './linkSyntax';
 import type { Block } from '../types';
 
 /** Titles of the pages that `page` links to, in order of first appearance. */
@@ -16,15 +17,9 @@ export function linkedTitles(page: Page): string[] {
   return extractLinks(page.blocks.map(blockPlainText).join('\n'));
 }
 
-/** The page a link title means: the oldest page with that title (ignoring case), or null. */
-export function resolveTitle(title: string, pages: Record<string, Page>): Page | null {
-  const key = title.trim().toLowerCase();
-  let best: Page | null = null;
-  for (const p of libraryPages(pages)) {
-    if (p.title.trim().toLowerCase() !== key) continue;
-    if (!best || p.created < best.created || (p.created === best.created && p.id < best.id)) best = p;
-  }
-  return best;
+/** The page a link means: written as a title, an alias, or either with a `#place` or `|words` after it. The oldest page wins between equals; a title beats an alias. */
+export function resolveTitle(raw: string, pages: Record<string, Page>): Page | null {
+  return resolveWiki(raw, nameIndex(libraryPages(pages))).page;
 }
 
 /** The titles a page links to, remembered per version of its boxes so that typing on one page never re-reads all the others. */
@@ -45,16 +40,11 @@ export function backlinksOf(pageId: string, pages: Record<string, Page>): { page
   const found = new Map<string, string>();
   for (const { page } of incomingLinks(pageId, pages)) found.set(page.id, pageLabel(page));
   if (kindOf(me) === 'page') {
-    // Which page each title means (the oldest with that title), worked out once rather than for every link.
-    const byTitle = new Map<string, Page>();
-    for (const p of libraryPages(pages)) {
-      const key = p.title.trim().toLowerCase();
-      const have = byTitle.get(key);
-      if (!have || p.created < have.created || (p.created === have.created && p.id < have.id)) byTitle.set(key, p);
-    }
+    // Which page each name means (title or alias), worked out once rather than for every link.
+    const index = nameIndex(libraryPages(pages));
     for (const p of libraryPages(pages)) {
       if (p.id === pageId) continue;
-      if (cachedTitles(p).some((t) => byTitle.get(t.trim().toLowerCase())?.id === pageId)) found.set(p.id, p.title || 'Untitled');
+      if (cachedTitles(p).some((t) => resolveWiki(t, index).page?.id === pageId)) found.set(p.id, p.title || 'Untitled');
     }
   }
   return [...found].map(([id, title]) => ({ pageId: id, title })).sort((a, b) => a.title.localeCompare(b.title));
@@ -64,10 +54,17 @@ export interface Outgoing {
   title: string;
   /** The page it leads to; null when no page has that title yet. */
   page: Page | null;
+  /** A heading or box on that page, when the link names one. */
+  heading?: string;
+  block?: string;
 }
 
 export function outgoingLinks(page: Page, pages: Record<string, Page>): Outgoing[] {
-  return linkedTitles(page).map((title) => ({ title, page: resolveTitle(title, pages) }));
+  const index = nameIndex(libraryPages(pages));
+  return linkedTitles(page).map((raw) => {
+    const w: Wiki = resolveWiki(raw, index);
+    return { title: w.page ? raw : w.title || raw, page: w.page, ...(w.heading ? { heading: w.heading } : {}), ...(w.block ? { block: w.block } : {}) };
+  });
 }
 
 export interface OutlineItem {
@@ -145,9 +142,10 @@ export function linkGraph(pages: Record<string, Page>, opts: GraphOptions = {}):
     count.set(to, (count.get(to) ?? 0) + 1);
   };
   if (text) {
+    const index = nameIndex(libraryPages(pages));
     for (const p of list) {
       for (const t of linkedTitles(p)) {
-        const to = resolveTitle(t, pages);
+        const to = resolveWiki(t, index).page;
         if (to) add(p.id, to.id, 'text');
       }
     }
@@ -162,13 +160,11 @@ export function linkGraph(pages: Record<string, Page>, opts: GraphOptions = {}):
 export interface GraphFilter {
   /** Only pages in this group or any group inside it (cards are left out while this is set). */
   groupId?: string | null;
-  /** Only pages and cards carrying this tag. */
-  tag?: string | null;
 }
 
-/** The graph limited to pages in a group and/or with a tag; links to anything left out go too. */
+/** The graph limited to pages in a group; links to anything left out go too. */
 export function filterGraph(g: LinkGraph, pages: Record<string, Page>, groups: Group[], f: GraphFilter): LinkGraph {
-  if (!f.groupId && !f.tag) return g;
+  if (!f.groupId) return g;
   const inGroups = f.groupId ? withDescendants(groups, f.groupId) : null;
   const keep = new Set(
     g.nodes
@@ -176,7 +172,7 @@ export function filterGraph(g: LinkGraph, pages: Record<string, Page>, groups: G
         const p = pages[n.id];
         if (!p) return false;
         if (inGroups && (n.kind === 'card' || !p.groupId || !inGroups.has(p.groupId))) return false;
-        return !f.tag || p.tags.includes(f.tag);
+        return true;
       })
       .map((n) => n.id),
   );

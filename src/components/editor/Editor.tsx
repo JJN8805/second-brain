@@ -13,14 +13,15 @@ import { isFeatureOn, type FeatureId } from '../../lib/features';
 import type { AddOnId } from '../../addons/types';
 import { Fragment, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { backlinksOf } from '../../lib/links';
+import { unlinkedMentions } from '../../lib/linkSyntax';
 import { flushSync } from 'react-dom';
 import { useEditorState, type Editor as TipTapEditor } from '@tiptap/react';
 import type { AddKind } from '../../types';
 import { navigate } from '../../lib/route';
 import { attendanceLink } from '../../lib/attendance';
-import { cardsOf, isCard, isTemplate, libraryPages } from '../../lib/pages';
+import { cardsOf, isCard, isTemplate } from '../../lib/pages';
 import { STICKY_SIZE } from '../../lib/colors';
-import { MOD_LABEL, normTag } from '../../lib/util';
+import { MOD_LABEL } from '../../lib/util';
 import {
   addBlock,
   createGroup,
@@ -74,6 +75,7 @@ import { setFocusMode, toggleFocusMode, useFocusMode } from '../../store/focusMo
 import { TidyDialog } from './TidyDialog';
 import { useWorkspaceList } from '../../store/workspaces';
 import { workspaceMoveItems } from '../library/workspaceMenu';
+import { beginTitleEdit, endTitleEdit, linkMention } from '../../store/wikiLinks';
 
 /**
  * A page. `variant: 'journal'` is the page of a day inside the Journal's book: the book supplies the date and the way back, so the
@@ -202,19 +204,27 @@ function TemplateBanner() {
 function Backlinks({ pageId }: { pageId: string }) {
   const pages = useDeferredValue(useNotes((s) => s.pages)); // worked out after typing settles, so a keystroke never waits for it
   const links = useMemo(() => backlinksOf(pageId, pages), [pageId, pages]);
-  if (!links.length) return null;
+  const mentions = useMemo(() => unlinkedMentions(pageId, pages), [pageId, pages]);
+  if (!links.length && !mentions.length) return null;
   return (
     <button
       className="btn ed-backlinks"
+      aria-label={`Linked from ${links.length}${mentions.length ? `, mentioned in ${mentions.length} more places without a link` : ''}`}
       onClick={(e) =>
         openMenu(e.currentTarget, [
-          { heading: 'Linked from' },
-          ...links.map((l) => ({ label: l.title, action: () => navigate({ name: 'page', id: l.pageId }) })),
+          ...(links.length ? [{ heading: 'Linked from' } as const, ...links.map((l) => ({ label: l.title, action: () => navigate({ name: 'page', id: l.pageId }) }))] : []),
+          ...(mentions.length
+            ? [
+                { heading: 'Mentioned without a link (choose one to link it)' } as const,
+                ...mentions.slice(0, 12).map((m) => ({ label: `${m.pageTitle}: ${m.snippet}`.slice(0, 90), action: () => linkMention(pageId, m) })),
+              ]
+            : []),
         ])
       }
     >
       <Icon name="link" size={16} />
-      Linked from {links.length}
+      {links.length ? `Linked from ${links.length}` : 'Mentions'}
+      {mentions.length ? <span className="ed-mention-count" title="Places that write this page’s name without a link"> {mentions.length} unlinked</span> : null}
     </button>
   );
 }
@@ -235,7 +245,6 @@ function EditorHeader({ pageId, compact = false }: { pageId: string; compact?: b
   const sheet = useNotes((s) => s.pages[pageId]?.sheet ?? null);
   const app = useNotes((s) => pageApp(s.pages[pageId]));
   const groupsOn = useFeature('groups');
-  const tagsOn = useFeature('tags');
   const linksOn = useFeature('links');
   const templatesOn = useFeature('templates');
   const spaceOn = useFeature('space');
@@ -323,7 +332,10 @@ function EditorHeader({ pageId, compact = false }: { pageId: string; compact?: b
       )}
       {!compact && <BackForward />}
       {!compact && !template && <IconButton pageId={pageId} />}
-      {!compact && (
+      {!compact && app === 'doc' && !template && (
+        <span className="ed-crumb" title={title || 'New page'}>{title || 'New page'}</span>
+      )}
+      {!compact && !(app === 'doc' && !template) && (
       <input
         ref={titleRef}
         className="ed-title"
@@ -331,6 +343,8 @@ function EditorHeader({ pageId, compact = false }: { pageId: string; compact?: b
         placeholder={template ? 'Untitled template' : 'Untitled'}
         aria-label={template ? 'Template name' : 'Page title'}
         maxLength={120}
+        onFocus={() => beginTitleEdit(pageId)}
+        onBlur={() => endTitleEdit(pageId)}
         onChange={(e) =>
           mutatePage(pageId, (p) => {
             p.title = e.target.value;
@@ -351,7 +365,7 @@ function EditorHeader({ pageId, compact = false }: { pageId: string; compact?: b
         </button>
       </div>
       {!compact && (
-        <button className="icon-btn ed-more" aria-expanded={more} aria-label={more ? 'Fewer page options' : 'More page options'} title="Group, tags, outline, history, export…" onClick={() => setMore(!more)}>
+        <button className="icon-btn ed-more" aria-expanded={more} aria-label={more ? 'Fewer page options' : 'More page options'} title="Group, outline, history, export…" onClick={() => setMore(!more)}>
           <Icon name="more" size={22} />
         </button>
       )}
@@ -380,7 +394,6 @@ function EditorHeader({ pageId, compact = false }: { pageId: string; compact?: b
         <option value="__new">New group…</option>
       </select>
       )}
-      {tagsOn && <TagEditor pageId={pageId} />}
       {linksOn && <Backlinks pageId={pageId} />}
       {phone && templatesOn && (
       <button
@@ -552,72 +565,6 @@ function SaveStatus() {
     <span className={'status' + (save.state === 'error' ? ' error' : '')} aria-live="polite" title={save.message}>
       {text}
     </span>
-  );
-}
-
-function TagEditor({ pageId }: { pageId: string }) {
-  const tags = useNotes((s) => s.pages[pageId]?.tags ?? []);
-  const pages = useDeferredValue(useNotes((s) => s.pages));
-  const [draft, setDraft] = useState('');
-  const inputRef = useRef<HTMLInputElement>(null);
-  const known = useMemo(() => {
-    const all = new Set<string>();
-    for (const p of libraryPages(pages)) p.tags.forEach((t) => all.add(t));
-    return [...all].sort();
-  }, [pages]);
-
-  const setTags = (next: string[]) =>
-    mutatePage(pageId, (p) => {
-      p.tags = next;
-    }, { history: 'none' });
-
-  const add = () => {
-    const t = normTag(draft);
-    setDraft('');
-    if (t && !tags.includes(t)) setTags([...tags, t]);
-  };
-
-  return (
-    <div className="tags-ed" onClick={() => inputRef.current?.focus()}>
-      {tags.map((t) => (
-        <span key={t} className="chip">
-          #{t}
-          <button className="chip-x" aria-label={`Remove tag ${t}`} onClick={() => setTags(tags.filter((x) => x !== t))}>
-            ×
-          </button>
-        </span>
-      ))}
-      <input
-        ref={inputRef}
-        className="tag-input"
-        list="known-tags"
-        placeholder={tags.length ? 'Add tag' : 'Add tags'}
-        aria-label="Add a tag"
-        value={draft}
-        onChange={(e) => {
-          const v = e.target.value;
-          // Picking a suggestion from the datalist arrives as a full value.
-          if (known.includes(v) && !(e.nativeEvent as InputEvent).inputType) {
-            setDraft('');
-            if (!tags.includes(v)) setTags([...tags, v]);
-          } else setDraft(v);
-        }}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ',') {
-            e.preventDefault();
-            add();
-          } else if (e.key === 'Backspace' && !draft && tags.length) {
-            setTags(tags.slice(0, -1));
-          }
-        }}
-        onBlur={add}
-      />
-      <datalist id="known-tags">
-        {known.filter((t) => !tags.includes(t)).map((t) => (
-          <option key={t} value={t} />
-        ))}
-      </datalist>
-    </div>
   );
 }
 

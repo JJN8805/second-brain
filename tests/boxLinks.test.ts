@@ -7,7 +7,7 @@ import type { Block, Page } from '../src/types';
 const base = { x: 0, y: 0, w: 100, h: 100, z: 1 };
 const text = (id: string, html: string, o: Partial<Block> = {}): Block => ({ id, type: 'note', style: 'text', html, ...base, ...o }) as Block;
 const page = (id: string, title: string, blocks: Block[] = [], o: Partial<Page> = {}): Page => ({
-  id, title, groupId: null, tags: [], blocks, arrows: [], created: 1, updated: 1, rev: 1, ...o,
+  id, title, groupId: null, blocks, arrows: [], created: 1, updated: 1, rev: 1, ...o,
 });
 const pages = (...ps: Page[]) => Object.fromEntries(ps.map((p) => [p.id, p]));
 
@@ -125,10 +125,10 @@ describe('the graph, filtered and explained', () => {
     { id: 'g3', name: 'Home', color: 'teal', parentId: null },
   ] as never[];
   const ps = pages(
-    page('a', 'A', [text('1', '', { links: [{ page: 'b', block: '9' }, { page: 'c' }] })], { groupId: 'g1', tags: ['x'] }),
-    page('b', 'B', [text('9', 'x')], { groupId: 'g2', tags: ['x', 'y'] }),
-    page('c', 'C', [], { groupId: 'g3', tags: ['y'] }),
-    page('k', 'Kay', [], { kind: 'card', tags: ['x'] }),
+    page('a', 'A', [text('1', '', { links: [{ page: 'b', block: '9' }, { page: 'c' }] })], { groupId: 'g1' }),
+    page('b', 'B', [text('9', 'x')], { groupId: 'g2' }),
+    page('c', 'C', [], { groupId: 'g3' }),
+    page('k', 'Kay', [], { kind: 'card' }),
   );
   it('says which boxes a link joins', async () => {
     const g = linkGraph(ps);
@@ -142,11 +142,9 @@ describe('the graph, filtered and explained', () => {
     expect(g.edges.map((e) => e.to)).toEqual(['b']);
     expect(g.nodes.find((n) => n.id === 'a')?.links).toBe(1);
   });
-  it('keeps only a tag, for pages and cards, and everything when no filter is set', async () => {
+  it('keeps everything when no filter is set', async () => {
     const { filterGraph } = await import('../src/lib/links');
     const full = linkGraph(ps, { cards: true });
-    expect(filterGraph(full, ps, groups, { tag: 'x' }).nodes.map((n) => n.id).sort()).toEqual(['a', 'b', 'k']);
-    expect(filterGraph(full, ps, groups, { groupId: 'g1', tag: 'y' }).nodes.map((n) => n.id)).toEqual(['b']);
     expect(filterGraph(full, ps, groups, {})).toBe(full);
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanArrows, cleanBlock, cleanBlocks, cleanTags } from '../src/lib/sanitize';
+import { cleanArrows, cleanBlock, cleanBlocks } from '../src/lib/sanitize';
 import { normalizePage } from '../src/storage/types';
 
 const good = [
@@ -42,16 +42,22 @@ describe('pages read from storage are repaired so the screens cannot crash on th
     const track = { start: '2026-01-01', day: '2026-01-02', log: {}, first: {} };
     expect(cleanBlock({ type: 'checklist', items: [], track })).toMatchObject({ track });
   });
-  it('cleans arrows and tags', () => {
+  it('cleans arrows', () => {
     expect(cleanArrows([null, { id: 'a', from: 'x', to: 'y' }, { from: 1 }])).toEqual([{ id: 'a', from: 'x', to: 'y' }]);
     expect(cleanArrows(undefined)).toEqual([]);
-    expect(cleanTags(['a', null, 3, 'b'])).toEqual(['a', 'b']);
   });
   it('is applied whenever a page is read', () => {
-    const p = normalizePage({ id: 'p', title: null as never, tags: [null] as never, blocks: [null, { type: 'table' }] as never, arrows: [5] as never });
+    const p = normalizePage({ id: 'p', title: null as never, tags: ['old'] as never, blocks: [null, { type: 'table' }] as never, arrows: [5] as never });
     expect(p.title).toBe('');
-    expect(p.tags).toEqual([]);
+    expect(p).not.toHaveProperty('tags'); // stored tags are ignored
     expect(p.blocks).toHaveLength(1);
     expect(p.arrows).toEqual([]);
+  });
+});
+
+describe('tags were removed from the app', () => {
+  it('ignores tags that an older version or a backup still carries', () => {
+    const p = normalizePage({ id: 'p', title: 'Old', tags: ['travel'] } as never);
+    expect(p).not.toHaveProperty('tags');
   });
 });

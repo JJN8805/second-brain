@@ -1,8 +1,9 @@
 /**
- * "Find anything" (pure): the search behind Ctrl+K. It looks at a page's title, its tags and every word on it, forgives a typo or two,
+ * "Find anything" (pure): the search behind Ctrl+K. It looks at a page's title, and every word on it, forgives a typo or two,
  * and says where it found the words. Every word typed must be found somewhere on the page; a title match counts for more than a word
  * buried in the text.
  */
+import { aliasesOf } from './linkSyntax';
 import type { Group, Page } from '../types';
 import { fuzzyScore } from './fuzzy';
 import { hasFilters, parseQuery, searchPages } from './search';
@@ -21,7 +22,6 @@ interface Indexed {
   text: string;
   lower: string;
   words: string[];
-  tags: string[];
 }
 
 const splitWords = (s: string): string[] => s.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
@@ -32,10 +32,10 @@ const cache = new WeakMap<Page, Indexed>();
 function indexOf(p: Page): Indexed {
   let x = cache.get(p);
   if (!x) {
-    const title = (p.title || 'Untitled').toLowerCase();
+    const title = [p.title || 'Untitled', ...aliasesOf(p)].join(' · ').toLowerCase(); // other names (aliases) count as part of the title
     const text = p.blocks.map(blockPlainText).filter(Boolean).join(' · ').replace(/\s+/g, ' ');
     const lower = text.toLowerCase();
-    x = { title, titleWords: splitWords(title), text, lower, words: [...new Set(splitWords(lower))], tags: p.tags.map((t) => t.toLowerCase()) };
+    x = { title, titleWords: splitWords(title), text, lower, words: [...new Set(splitWords(lower))] };
     cache.set(p, x);
   }
   return x;
@@ -90,7 +90,7 @@ function snippetAround(text: string, at: number): string {
 }
 
 /**
- * The pages that match what was typed, best first. `#tag` words must be tags of the page. With nothing typed, nothing is returned
+ * The pages that match what was typed, best first. With nothing typed, nothing is returned
  * (the caller shows recent pages instead).
  */
 export function quickSearch(pages: readonly Page[], query: string, limit = 30): Hit[] {
@@ -102,18 +102,8 @@ export function quickSearch(pages: readonly Page[], query: string, limit = 30): 
     let score = 0;
     let where: number | null = null;
     const all = typed.every((word) => {
-      if (word.startsWith('#') && word.length > 1) {
-        const t = word.slice(1);
-        if (!x.tags.some((tag) => tag.startsWith(t))) return false;
-        score += 60;
-        return true;
-      }
       if (x.title.includes(word)) {
         score += x.title.startsWith(word) ? 130 : 100;
-        return true;
-      }
-      if (x.tags.some((tag) => tag.includes(word))) {
-        score += 50;
         return true;
       }
       const at = x.lower.indexOf(word);
@@ -145,7 +135,7 @@ export function quickSearch(pages: readonly Page[], query: string, limit = 30): 
 }
 
 /**
- * The library's search box: the exact matches it always gave (with its `#tag`, `has:` and date filters), and when there are none and the
+ * The library's search box: the exact matches it always gave (with its `has:` and date filters), and when there are none and the
  * words are plain, the nearest ones, so a typo does not look like a lost note.
  */
 export function forgivingSearch(pages: Page[], query: string, groups: Group[] = []): Page[] {
@@ -159,4 +149,90 @@ export function actionMatches(label: string, query: string): boolean {
   const typed = splitWords(query.toLowerCase());
   const words = splitWords(label.toLowerCase());
   return typed.length > 0 && typed.join('').length >= 2 && typed.every((t) => words.some((w) => w.startsWith(t)));
+}
+
+/* ---------------- filters typed in the search box ---------------- */
+
+export type PageKind = 'script' | 'database' | 'row' | 'sheet' | 'page';
+export interface QuickFilter {
+  kinds: PageKind[];
+  /** Only pages edited at or after this time (ms), or null. */
+  since: number | null;
+  /** `-word`: pages whose title or words contain none of these. */
+  exclude: string[];
+  /** `"a phrase"`: the exact words, in a row, in the title or text. */
+  phrases: string[];
+  /** `path:Name`: pages in a group whose name (or any group above it) contains this. */
+  paths: string[];
+  /** `/pattern/`: a regular expression over the title and text (at most 200 characters; an invalid one is ignored). */
+  regex: RegExp | null;
+}
+
+const KIND_WORDS: Record<string, PageKind> = { script: 'script', doc: 'script', document: 'script', database: 'database', db: 'database', row: 'row', sheet: 'sheet', spreadsheet: 'sheet', page: 'page', canvas: 'page' };
+
+/** Words and "quoted phrases" (also after a `key:`), as typed. */
+const tokens = (q: string): string[] => q.match(/(?:[^\s"]+:)?"[^"]*"|\/[^/\s][^/]*\/i?(?=\s|$)|\S+/g) ?? [];
+const unquote = (s: string) => s.replace(/^"|"$/g, '');
+
+/**
+ * Splits the typed words into filters and the rest: `is:script|database|sheet|row|page`, `edited:today|week|month`, `-word` (leave out),
+ * `"exact phrase"`, `path:Group` (or `path:"My group"`) and `/regex/`. Anything else, including a filter word it does not know, stays in
+ * the text, so ordinary searches never change.
+ */
+export function splitFilters(query: string, now: number = Date.now()): { text: string; filter: QuickFilter } {
+  const filter: QuickFilter = { kinds: [], since: null, exclude: [], phrases: [], paths: [], regex: null };
+  const rest: string[] = [];
+  for (const w of tokens(query.trim())) {
+    const m = /^(is|type|edited):(\w+)$/i.exec(w);
+    const v = m?.[2].toLowerCase() ?? '';
+    const path = /^(?:path|in):(.+)$/i.exec(w);
+    if (m && m[1].toLowerCase() !== 'edited' && KIND_WORDS[v]) filter.kinds.push(KIND_WORDS[v]);
+    else if (m && m[1].toLowerCase() === 'edited' && ['today', 'week', 'month'].includes(v)) filter.since = now - { today: 1, week: 7, month: 30 }[v as 'today' | 'week' | 'month']! * 86400000;
+    else if (path && unquote(path[1]).trim()) filter.paths.push(unquote(path[1]).trim().toLowerCase());
+    else if (/^-[^\s-]\S*$/.test(w) && w.length > 2) filter.exclude.push(w.slice(1).toLowerCase());
+    else if (/^"[^"]+"$/.test(w)) filter.phrases.push(unquote(w).trim().toLowerCase());
+    else if (/^\/.{1,200}\/i?$/.test(w) && !filter.regex) {
+      try {
+        filter.regex = new RegExp(w.slice(1, w.lastIndexOf('/')), w.endsWith('/i') ? 'iu' : 'u');
+      } catch {
+        rest.push(w); // not a valid pattern: it is just text
+      }
+    } else rest.push(w);
+  }
+  return { text: rest.join(' '), filter };
+}
+
+export const hasQuickFilter = (f: QuickFilter): boolean =>
+  f.kinds.length > 0 || f.since !== null || f.exclude.length > 0 || f.phrases.length > 0 || f.paths.length > 0 || f.regex !== null;
+
+/** The names of a page's group and every group above it, as one lower-case line ("work / projects"). */
+export function groupPathOf(p: { groupId: string | null }, groups: readonly Group[]): string {
+  const byId = new Map(groups.map((g) => [g.id, g]));
+  const names: string[] = [];
+  let g = p.groupId ? byId.get(p.groupId) : undefined;
+  for (let n = 0; g && n < 20; n++) {
+    names.unshift(g.name.toLowerCase());
+    g = g.parentId ? byId.get(g.parentId) : undefined;
+  }
+  return names.join(' / ');
+}
+
+/** The pages that pass the filters (all of them when there are none). `kindOf` says what a page is; `pathOf` the group line of a page. */
+export function filterPages<T extends Page>(pages: readonly T[], f: QuickFilter, kindOf: (p: T) => PageKind, pathOf: (p: T) => string = () => ''): T[] {
+  if (!hasQuickFilter(f)) return [...pages];
+  return pages.filter((p) => {
+    if (f.kinds.length && !f.kinds.includes(kindOf(p))) return false;
+    if (f.since !== null && p.updated < f.since) return false;
+    if (f.paths.length) {
+      const path = pathOf(p);
+      if (!f.paths.every((x) => path.includes(x))) return false;
+    }
+    if (!f.exclude.length && !f.phrases.length && !f.regex) return true;
+    const x = indexOf(p);
+    const hay = `${x.title}\n${x.lower}`;
+    if (f.exclude.some((w) => hay.includes(w))) return false;
+    if (f.phrases.some((w) => !hay.includes(w))) return false;
+    if (f.regex && !f.regex.test(`${p.title}\n${x.text.slice(0, 20000)}`)) return false;
+    return true;
+  });
 }

@@ -16,7 +16,7 @@ const blob = (fill: number, type = 'image/png', size = 2000) => new Blob([new Ui
 const imageFiles = () => [...(fsRoots.get('laptop')?.keys() ?? [])].filter((k) => k.includes('images/'));
 const count = (sql: string) => Number((raw.db.prepare(sql).get() as { n: number }).n);
 const text = (id: string, html: string): Block => ({ id, type: 'note', style: 'text', x: 0, y: 0, w: 100, h: 40, z: 1, html }) as Block;
-const page = (id: string, blocks: Block[], extra: Partial<Page> = {}): Page => ({ id, title: id, groupId: null, tags: [], blocks, arrows: [], created: 1, updated: 1, rev: 0, ...extra });
+const page = (id: string, blocks: Block[], extra: Partial<Page> = {}): Page => ({ id, title: id, groupId: null, blocks, arrows: [], created: 1, updated: 1, rev: 0, ...extra });
 async function save(p: Page): Promise<Page> {
   const cur = await s.loadPage(p.id);
   const res = await s.savePage({ ...p, rev: cur?.rev ?? p.rev });

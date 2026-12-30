@@ -3,13 +3,11 @@ import type { MenuItem } from '../../store/ui';
 import { ask, confirmDanger, openMenu } from '../../store/ui';
 import { GROUP_COLORS } from '../../types';
 import { featureOn } from '../../store/features';
-import { copyPagesToWorkspace, createWorkspace, deleteWorkspace, movePagesToWorkspace, renameWorkspace, setWorkspaceColor, switchWorkspace } from '../../store/workspaces';
+import { copyPagesToWorkspace, createWorkspace, deleteWorkspace, movePagesToWorkspace, setWorkspaceColor, switchWorkspace } from '../../store/workspaces';
 import { createGroup, get } from '../../store/notes';
 import { captureTo } from '../../store/capture';
 import { copyFolderToWorkspace, moveFolderToWorkspace } from '../../store/folderWorkspaces';
 import { copyPages, cutPages } from '../../store/pageClipboard';
-import { openTodayAll } from '../../store/todayAll';
-import { openFindAll } from '../../store/findAll';
 import { listWorkspaces, MAIN, STARTERS } from '../../lib/workspaces';
 
 const all = () => listWorkspaces(get().workspaces, get().mainName);
@@ -43,25 +41,15 @@ export async function newWorkspaceFlow(): Promise<void> {
   }
 }
 
-/** The switcher's menu: every workspace (with how many pages), and the ways to make, rename, colour and delete. */
+/** The switcher's menu: every workspace (with how many pages), and the ways to make, colour and delete. */
 export function openWorkspaceMenu(anchor: HTMLElement, counts: Record<string, number>): void {
   const open = openId();
   const here = all().find((w) => w.id === open);
   const items: MenuItem[] = [
     { heading: 'Workspaces' },
     ...all().map((w) => ({ label: `${w.name}  (${counts[w.id] ?? 0})`, check: w.id === open, dot: w.color, action: () => void switchWorkspace(w.id) })),
-    { label: 'New workspace…', action: () => void newWorkspaceFlow() },
-    { label: 'Quick note to this workspace…', action: () => void quickCaptureFlow() },
-    { label: 'Find in every workspace…', action: () => openFindAll() },
-    { label: 'Today in every workspace…', action: () => void openTodayAll() },
     { separator: true },
-    {
-      label: 'Rename this workspace…',
-      action: async () => {
-        const v = await ask({ title: 'Rename workspace', initial: here?.name ?? '', okLabel: 'Rename', placeholder: 'Workspace name' });
-        if (v?.trim()) renameWorkspace(open, v);
-      },
-    },
+    { label: '+ New workspace…', accent: true, icon: null, action: () => void newWorkspaceFlow() },
     ...(open !== MAIN && here
       ? [
           { swatches: true as const, title: 'Colour', current: here.color, pick: (c: (typeof GROUP_COLORS)[number]) => setWorkspaceColor(open, c) },

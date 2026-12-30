@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { Group } from '../../types';
-import { cardLabel, cardTagCounts, searchCards } from '../../lib/cards';
+import { cardLabel, searchCards } from '../../lib/cards';
 import { cardsAt, childrenOf, depthOf, folderCounts, folderOfCard, placeName, trailOf } from '../../lib/cardFolders';
 import { cardsOf } from '../../lib/pages';
 import { createCard } from '../../store/cards';
@@ -70,7 +70,6 @@ export function CardsView() {
     else list.sort((a, b) => cardLabel(a).localeCompare(cardLabel(b)));
     return list;
   }, [pool, q, sort]);
-  const tagCounts = useMemo(() => cardTagCounts(pool), [pool]);
   // The cards of every folder and section, each in the chosen order, for the sections.
   const byFolder = useMemo(() => {
     const m = new Map<string | null, typeof every>();
@@ -86,12 +85,6 @@ export function CardsView() {
     return m;
   }, [every, folders, sort]);
   const { closed, toggle } = useClosedSections();
-  const activeTags = q.toLowerCase().split(/\s+/).filter((w) => w.startsWith('#')).map((w) => w.slice(1));
-  const toggleTag = (tag: string) => {
-    const words = q.split(/\s+/).filter(Boolean);
-    const has = words.some((w) => w.toLowerCase() === `#${tag}`);
-    setQ((has ? words.filter((w) => w.toLowerCase() !== `#${tag}`) : [...words, `#${tag}`]).join(' '));
-  };
 
   const legacy = legacyCardCount();
   // Folder and section sizes shown on tiles come from the tree counts (everything inside), not from what is open.
@@ -194,16 +187,6 @@ export function CardsView() {
             >
               Bring them into card folders
             </button>
-          </div>
-        )}
-
-        {tagCounts.length > 0 && (
-          <div className="tagbar" role="group" aria-label="Filter cards by tag">
-            {tagCounts.map(({ tag, count }) => (
-              <button key={tag} className={`chip tagbtn${activeTags.includes(tag) ? ' on' : ''}`} aria-pressed={activeTags.includes(tag)} onClick={() => toggleTag(tag)}>
-                #{tag} <span className="cnt">{count}</span>
-              </button>
-            ))}
           </div>
         )}
 

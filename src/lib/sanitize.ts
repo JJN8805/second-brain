@@ -4,6 +4,7 @@
  * which blanks the whole window. So whatever is read is brought into shape first: missing or wrong-typed fields get harmless
  * defaults, and entries that can't be a box at all (a null, a number) are left out. Valid data passes through unchanged.
  */
+import { cleanDocMeta } from './office/docLook';
 import type { Block, Page } from '../types';
 import { cleanHeader, cleanStyle, legacyNote } from './note';
 import { cleanLinks } from './boxLinks';
@@ -62,6 +63,12 @@ export function cleanBlock(raw: unknown): Block | null {
         out.html = text(b.html);
         delete out.code;
       }
+      // A script page's marker only on a text note, with only the look choices the app knows.
+      if (out.style === 'text' && b.doc !== undefined) {
+        const d = cleanDocMeta(b.doc);
+        if (d) out.doc = d;
+        else delete out.doc;
+      } else delete out.doc;
       // A script marker only on a code note, with a format the app knows; anything else is dropped.
       if (out.style === 'code' && isObj(b.script) && b.script.page === true && isScriptFormat(b.script.format)) out.script = { page: true, format: b.script.format };
       else delete out.script;
@@ -132,4 +139,3 @@ export function cleanArrows(v: unknown): Page['arrows'] {
   return Array.isArray(v) ? (v.filter((a) => isObj(a) && typeof a.from === 'string' && typeof a.to === 'string') as Page['arrows']) : [];
 }
 
-export const cleanTags = (v: unknown): string[] => (Array.isArray(v) ? v.filter((t): t is string => typeof t === 'string') : []);

@@ -88,3 +88,14 @@ describe('Excel files', () => {
     expect(pageToXlsx(createOfficePageData('doc', 'doc-blank'))).toBeNull();
   });
 });
+
+describe('script blocks in exports', () => {
+  const html = '<h1>T</h1><div data-toc="1">Table of contents</div><div data-columns="2"><div data-column="1"><p>left</p></div><div data-column="2"><p>right</p></div></div><table><tbody><tr><th>A</th><th>B</th></tr><tr><td>1</td><td>2</td></tr></tbody></table><div data-bookmark data-url="https://example.com" data-title="Ex">Ex</div><div data-bookmark data-url="javascript:alert(1)" data-title="Bad">Bad</div>';
+  it('Word keeps each block and table row as its own paragraph', () => {
+    const t = htmlToParas(html).map((p) => p.runs.map((r) => r.text).join(''));
+    expect(t).toContain('left');
+    expect(t).toContain('right');
+    expect(t).toContain('A | B');
+    expect(t).toContain('1 | 2');
+  });
+});

@@ -74,7 +74,7 @@ export interface DiagnosticsInput {
 
 /**
  * The text of "Copy diagnostics": version, build, system and how big the library is, for a bug report. It never contains note
- * titles, text, tags, group names, file paths or the pairing code, only numbers and names of settings.
+ * titles, text, group names, file paths or the pairing code, only numbers and names of settings.
  */
 export function diagnosticsText(d: DiagnosticsInput): string {
   return [

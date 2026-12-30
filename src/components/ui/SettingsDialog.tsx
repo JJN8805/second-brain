@@ -21,8 +21,10 @@ import { buildBackup, parseBackup, restoreBackup } from '../../lib/backup';
 import { backupToZip, isZip, zipToBackup } from '../../lib/archiveZip';
 import { archiveFolder, autoArchiveAvailable, loadAutoState, runAutoArchive, saveAutoConfig, type AutoState } from '../../store/autoArchive';
 import type { AutoArchive } from '../../lib/autoArchive';
+import { chooseMirrorFolder, lastMirror, mirrorAvailable, mirrorFolder, runMirror, stopMirror } from '../../store/mirror';
 import { decryptBackupText, encryptBackupText, isEncryptedBackup } from '../../lib/backupCrypto';
 import { exportWorkspaceMarkdown, saveBytes } from '../../export/export';
+import { CommandKeysEditor } from './CommandKeys';
 import { openSyncPanel, useSync } from '../../sync/controller';
 import { ask, confirmDanger, toast } from '../../store/ui';
 import { Avatar } from './Avatar';
@@ -389,6 +391,33 @@ function AutoArchiveSection() {
   );
 }
 
+/** The Markdown mirror: a folder on this computer that always holds your pages as .md files (one way: the app writes, nothing is read back). */
+function MirrorSection() {
+  const [folder, setFolder] = useState<string | null>(null);
+  const [last, setLast] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const refresh = async () => {
+    setFolder(await mirrorFolder().catch(() => null));
+    setLast(await lastMirror());
+  };
+  useEffect(() => void refresh(), []);
+  return (
+    <Section title="Markdown copy">
+      <p>Keeps every page of every workspace as a Markdown file, with its pictures, in a folder you choose, so other programs (a text editor, a notes viewer, a backup tool) can read your notes. It updates itself every few minutes. It only goes one way: change a note here, not in the folder, because files in the folder are overwritten.</p>
+      {folder ? <p className="muted">Folder: {folder}{last ? ` · last update ${new Date(last).toLocaleString()}` : ''}</p> : <p className="muted">No folder chosen.</p>}
+      <div className="row start">
+        <button className="btn" onClick={async () => { await chooseMirrorFolder(); await refresh(); }}>{folder ? 'Change folder…' : 'Choose a folder…'}</button>
+        {folder && (
+          <>
+            <button className="btn" disabled={busy} onClick={async () => { setBusy(true); await runMirror(true); setBusy(false); await refresh(); }}>Update now</button>
+            <button className="btn" onClick={async () => { await stopMirror(); await refresh(); }}>Stop</button>
+          </>
+        )}
+      </div>
+    </Section>
+  );
+}
+
 function DataTab() {
   const trashDays = usePrefs((s) => s.trashDays);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -528,6 +557,7 @@ function DataTab() {
         </div>
       </Section>
       {autoArchiveAvailable() && <AutoArchiveSection />}
+      {mirrorAvailable() && <MirrorSection />}
       <StorageSection />
       <Section title="Trash">
         <label className="set-row">
@@ -708,6 +738,7 @@ function AboutTab() {
       <Section title="Keyboard shortcuts">
         <p className="muted">Press <kbd>?</kbd> on a page to see this list there.</p>
         <QuickKeys />
+        <CommandKeysEditor />
         {shortcutGroups(keymap).map((g) => (
           <div key={g.title} className="kv">
             <h4 className="kv-title">{g.title}</h4>

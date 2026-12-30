@@ -146,12 +146,6 @@ const PATHS = {
   ),
   pages: <path d="M5 3h7l3.5 3.5V17H5zM12 3v3.5h3.5M7.5 10h5M7.5 13h5" />,
   folder: <path d="M3 6a1 1 0 0 1 1-1h4l2 2h6a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z" />,
-  tag: (
-    <>
-      <path d="M3 10.5V4h6.5l7.5 7.5-6 6z" />
-      <circle cx="6.8" cy="7.3" r="1" />
-    </>
-  ),
   outline: <path d="M4 5h12M7 10h9M10 15h6" />,
   graph: (
     <>

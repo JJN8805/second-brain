@@ -2,10 +2,11 @@
 //! file system through the official Tauri plugins, limited by
 //! `capabilities/`. The custom code is the Wi-Fi sync transport (`sync.rs`),
 //! the checks around it (`guard.rs`), desktop widgets with the tray (`widgets.rs`) and the network side of the
-//! optional AI add-on (`ai.rs`).
+//! optional AI add-on (`ai.rs`) and the one-way Markdown mirror folder (`mirror.rs`).
 
 mod ai;
 mod guard;
+mod mirror;
 #[cfg(desktop)]
 mod migrate;
 mod sync;
@@ -34,6 +35,10 @@ pub fn run() {
     #[cfg(desktop)]
     let builder = builder.plugin(tauri_plugin_notification::init());
 
+    // secondbrain:// addresses. The address is handed to the page's own code (src/store/appLinks.ts), which validates it.
+    #[cfg(desktop)]
+    let builder = builder.plugin(tauri_plugin_deep_link::init());
+
     let builder = builder
         // SQLite database at <app config dir>/second-brain.db (schema is created by the UI).
         .plugin(tauri_plugin_sql::Builder::default().build())
@@ -53,6 +58,11 @@ pub fn run() {
             sync::sync_server_stop,
             sync::sync_server_reply,
             sync::sync_local_addresses,
+            mirror::mirror_get,
+            mirror::mirror_set,
+            mirror::mirror_plan,
+            mirror::mirror_put,
+            mirror::mirror_finish,
             ai::ai_request,
             ai::ai_cancel,
             ai::ai_key_set,
@@ -77,6 +87,13 @@ pub fn run() {
             #[cfg(debug_assertions)]
             if hidden {
                 std::process::exit(0);
+            }
+            // An installed Linux copy (AppImage or .deb) claims secondbrain:// links. A development build never does: its
+            // window cannot work without the dev server, so a link must not start it.
+            #[cfg(all(target_os = "linux", not(debug_assertions)))]
+            {
+                use tauri_plugin_deep_link::DeepLinkExt;
+                let _ = app.deep_link().register_all();
             }
             app.state::<widgets::Background>().set_started_hidden(hidden);
             widgets::build_tray(app.handle())?;

@@ -73,7 +73,103 @@ export interface CalcMeta {
 /** Marks a text box as the whole page of a document (a Workspace document): the page opens as a document, not a canvas. */
 export interface DocMeta {
   page: true;
+  /** The paper size of the older Word-style layout; no longer used. */
   size?: 'letter' | 'a4';
+  /** Notion-style page choices (see `lib/office/docLook.ts`); absent = the default. */
+  full?: true;
+  small?: true;
+  font?: 'serif' | 'mono';
+  /** This page IS a database: its properties and views (see `lib/office/database.ts`). Its rows are other pages that say `row`. */
+  db?: DatabaseDef;
+  /** This page is a row of the database page `row.db`: its property values. */
+  row?: RowMeta;
+  /** The page is locked: it can be read but not changed until it is unlocked (in the page menu). */
+  locked?: true;
+  /** This page is a sub-page of the page `parent` (shown inside it, and under it in the sidebar). */
+  parent?: string;
+  /** The content of the synced blocks that live on this page, by id (copies on other pages show and edit it). */
+  synced?: Record<string, string>;
+  /** Other names this page answers to: a [[link]] or an @ mention with one of them leads here (up to 10). */
+  aliases?: string[];
+  /** Properties of an ordinary script page (like the front matter of a note): a name and a value each (up to 30). Shown in the page's properties panel; a database that lists pages by a search reads them. */
+  props?: Record<string, PropValue>;
+}
+
+export type PropType = 'text' | 'number' | 'select' | 'multi' | 'date' | 'checkbox' | 'url' | 'relation' | 'rollup' | 'formula' | 'ai';
+export interface SelectOption {
+  id: string;
+  name: string;
+  color: string;
+}
+export type RollupFn = 'count' | 'sum' | 'avg' | 'min' | 'max' | 'checked';
+export interface PropDef {
+  id: string;
+  name: string;
+  type: PropType;
+  /** select / multi: the choices. */
+  options?: SelectOption[];
+  /** relation: the database page it points at. */
+  target?: string;
+  /** rollup: the relation property it follows, the property of the related rows it reads ('' = their title), and how it combines them. */
+  rel?: string;
+  of?: string;
+  fn?: RollupFn;
+  /** formula: text such as `=[Price]*[Qty]`. */
+  formula?: string;
+  /** ai: what to ask the local model about the row. */
+  prompt?: string;
+}
+export type PropValue = string | number | boolean | string[] | null;
+export type FilterOp = 'is' | 'isnot' | 'contains' | 'empty' | 'notempty' | 'gt' | 'lt' | 'checked' | 'unchecked' | 'before' | 'after';
+export interface DbFilter {
+  /** A property id, or 'title'. */
+  prop: string;
+  op: FilterOp;
+  value?: string;
+}
+export interface DbSort {
+  prop: string;
+  desc?: true;
+}
+export type ViewKind = 'table' | 'board' | 'calendar' | 'list' | 'gallery';
+export interface ViewDef {
+  id: string;
+  name: string;
+  kind: ViewKind;
+  filters: DbFilter[];
+  sorts: DbSort[];
+  /** board: the select property the columns are. */
+  group?: string;
+  /** calendar: the date property. */
+  date?: string;
+  /** Properties this view does not show. */
+  hide?: string[];
+}
+export interface RowTemplate {
+  id: string;
+  name: string;
+  values: Record<string, PropValue>;
+}
+export interface Automation {
+  id: string;
+  /** When this property becomes this value (an option id, 'true' for a checkbox)… */
+  when: string;
+  becomes: string;
+  /** …set this property to `set` ('today' for a date). */
+  then: string;
+  set: string;
+}
+export interface DatabaseDef {
+  props: PropDef[];
+  views: ViewDef[];
+  templates?: RowTemplate[];
+  auto?: Automation[];
+  /** A database over existing pages: its rows are the pages a search matches (the words of the search box), and a row's values are that page's properties. Absent = an ordinary database whose rows are its own pages. */
+  source?: { q: string };
+}
+export interface RowMeta {
+  db: string;
+  v: Record<string, PropValue>;
 }
 
 /**
@@ -290,7 +386,6 @@ export interface Page {
   id: string;
   title: string;
   groupId: string | null;
-  tags: string[];
   blocks: Block[];
   arrows: Arrow[];
   /** Absent means 'page'. Templates and cards live in the same table and sync like pages but never show in the page library. */
@@ -341,9 +436,7 @@ export type Filter =
   | { kind: 'ungrouped' }
   | { kind: 'groups' }
   | { kind: 'group'; id: string }
-  | { kind: 'tags' }
   | { kind: 'cards' }
-  | { kind: 'tag'; tag: string }
   | { kind: 'trash' }
   /** Pages and cards put away with Archive. */
   | { kind: 'archive' }

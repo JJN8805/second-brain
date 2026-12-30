@@ -13,6 +13,17 @@ const ALT = MOD_LABEL === 'Ctrl' ? 'Alt' : '⌥';
 export function shortcutGroups(k: Keymap = DEFAULT_KEYMAP): ShortcutGroup[] {
   return [
   {
+    title: 'Writing a script page',
+    rows: [
+      ['/', 'Block menu: headings, lists, columns, table, media…'],
+      ['@', 'A date (today, tomorrow, Friday) or a page link'],
+      [`${M} + /`, 'Turn the block into another kind'],
+      [`${M} + Shift + ↑ / ↓`, 'Move the block up or down'],
+      [`${M} + D`, 'Duplicate the block'],
+      ['Esc', 'Select the whole block (Enter goes back to typing)'],
+    ],
+  },
+  {
     title: 'Add',
     rows: [
       [k.sticky, 'Note, a sticky (at the pointer)'],

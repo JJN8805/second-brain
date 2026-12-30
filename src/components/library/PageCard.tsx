@@ -21,6 +21,7 @@ import { canArchive } from '../../lib/pages';
 import { useImageUrl } from '../../lib/useImageUrl';
 import { COARSE, PAGE_MIME } from './shared';
 import { workspaceMoveItems } from './workspaceMenu';
+import { renameLinks } from '../../store/wikiLinks';
 
 /* ---------------- Card ---------------- */
 
@@ -62,6 +63,7 @@ export const PageCard = memo(function PageCard({ page, group }: { page: Page; gr
             mutatePage(page.id, (p) => {
               p.title = v.trim();
             }, { history: 'none' });
+            renameLinks(page.id, page.title, v.trim());
           }
         },
       },

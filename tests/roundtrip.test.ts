@@ -29,7 +29,7 @@ const everything = (imageId: string): Block[] =>
     { id: 'cd', type: 'card', ...g, z: 9, cardId: 'card1' },
   ] as Block[];
 
-const page = (id: string, blocks: Block[]): Page => ({ id, title: 'All kinds', groupId: null, tags: ['t'], blocks, arrows: [], created: 1, updated: 1, rev: 0 });
+const page = (id: string, blocks: Block[]): Page => ({ id, title: 'All kinds', groupId: null, blocks, arrows: [], created: 1, updated: 1, rev: 0 });
 const strip = (p: Page) => ({ ...p, rev: 0, updated: 0 });
 
 let a: NotesStorage;

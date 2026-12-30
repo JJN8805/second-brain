@@ -9,7 +9,7 @@ import { outline } from './links';
 import { pageApp, type OfficeApp } from './office/app';
 import { isArchived, isTemplate, kindOf } from './pages';
 
-export type TKind = 'root' | 'group' | 'page' | 'card' | 'tag' | 'heading';
+export type TKind = 'root' | 'group' | 'page' | 'card' | 'heading';
 
 export interface TNode {
   id: string;
@@ -25,7 +25,7 @@ export interface TNode {
   color?: string;
   /** For a page: a Workspace page's kind. */
   app?: OfficeApp | null;
-  /** Links in and out (pages, cards, tags), which sizes the dot. */
+  /** Links in and out (pages and cards), which sizes the dot. */
   links?: number;
   /** Pages and headings below this node (a leaf counts one), which sizes its wedge. */
   weight: number;

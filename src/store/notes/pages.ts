@@ -26,7 +26,6 @@ export function createPage(partial: Partial<Page> = {}): Page {
     id: newId(),
     title: '',
     groupId: f.kind === 'group' ? f.id : null,
-    tags: f.kind === 'tag' ? [f.tag] : [],
     blocks: [],
     arrows: [],
     created: now,
@@ -50,7 +49,7 @@ export function createPage(partial: Partial<Page> = {}): Page {
 
 /**
  * A new page that starts as an independent copy of a template (or blank for null): new ids throughout,
- * titled with the template's name, in the group and tags of the current library view. Nothing links back to the template.
+ * titled with the template's name, in the group of the current library view. Nothing links back to the template.
  */
 export function createPageFromTemplate(templateId: string | null, partial: Partial<Page> = {}): Page | null {
   if (templateId === null) return createPage(partial);
@@ -78,7 +77,7 @@ export function saveAsTemplate(pageId: string, name: string): Page | null {
 /** A new, empty template, ready to be filled in. */
 export function createTemplate(name = 'New template'): Page {
   const now = Date.now();
-  const tpl: Page = { id: newId(), kind: 'template', title: name, groupId: null, tags: [], blocks: [], arrows: [], created: now, updated: now, rev: 0 };
+  const tpl: Page = { id: newId(), kind: 'template', title: name, groupId: null, blocks: [], arrows: [], created: now, updated: now, rev: 0 };
   set((s) => {
     s.pages[tpl.id] = tpl;
   });
@@ -146,7 +145,7 @@ export const DAILY_GROUP_ID = 'group-daily';
 export function openDailyPage(date: string): Page {
   const existing = dailyPageFor(get().pages, date);
   if (existing) return existing;
-  const fields = { title: dailyTitle(date), dailyDate: date, groupId: null, tags: [] as string[] };
+  const fields = { title: dailyTitle(date), dailyDate: date, groupId: null };
   const tpl = resolveDailyTemplate(get().pages, usePrefs.getState().dailyTemplate);
   return (tpl && createPageFromTemplate(tpl.id, fields)) || createPage(fields);
 }
@@ -219,7 +218,6 @@ export function createExamplePage(): Page {
   const t = newId;
   return createPage({
     title: 'Canvas basics',
-    tags: ['guide'],
     groupId: null,
     blocks: [
       {
@@ -232,7 +230,6 @@ export function createExamplePage(): Page {
           { id: t(), text: 'Paste or drop an image onto the page', done: false },
           { id: t(), text: 'Select a few boxes and move them together', done: false },
           { id: t(), text: 'Undo a move with Ctrl + Z', done: false },
-          { id: t(), text: 'Tag this page from the header', done: false },
         ],
       },
       {

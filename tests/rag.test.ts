@@ -21,7 +21,7 @@ const toyVector = (text: string): number[] => {
 const toyEmbed = async (_cfg: EmbedConfig, texts: readonly string[]) => texts.map(toyVector);
 
 const page = (id: string, title: string, texts: string[], o: Partial<Page> = {}): Page => ({
-  id, title, groupId: null, tags: [], blocks: texts.map((t, i) => ({ id: `${id}b${i}`, type: 'note', style: 'text', x: 0, y: i * 50, w: 300, h: 40, z: 1, html: `<p>${t}</p>` })) as never, arrows: [], created: 1, updated: 1, rev: 1, ...o,
+  id, title, groupId: null, blocks: texts.map((t, i) => ({ id: `${id}b${i}`, type: 'note', style: 'text', x: 0, y: i * 50, w: 300, h: 40, z: 1, html: `<p>${t}</p>` })) as never, arrows: [], created: 1, updated: 1, rev: 1, ...o,
 });
 
 function memoryStore(): VectorStore & { rows: Map<string, VectorRow> } {

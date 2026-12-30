@@ -108,7 +108,7 @@ export async function restoreBackup(storage: NotesStorage, backup: Backup): Prom
       id: p.id,
       title: p.title,
       groupId: p.groupId && groupIds.has(p.groupId) ? p.groupId : null,
-      tags: p.tags,
+      tags: [],
       blocks: p.blocks,
       arrows: p.arrows,
       drawing: p.drawing,

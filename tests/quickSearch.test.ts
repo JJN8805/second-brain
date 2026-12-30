@@ -4,10 +4,10 @@ import type { Block, Page } from '../src/types';
 
 const note = (html: string): Block => ({ id: 'n', type: 'note', style: 'text', x: 0, y: 0, w: 200, h: 40, z: 1, html }) as Block;
 const list = (texts: string[]): Block => ({ id: 'c', type: 'checklist', x: 0, y: 0, w: 200, h: 40, z: 1, items: texts.map((t, i) => ({ id: 'i' + i, text: t, done: false })) }) as Block;
-const page = (id: string, title: string, blocks: Block[] = [], extra: Partial<Page> = {}): Page => ({ id, title, groupId: null, tags: [], blocks, arrows: [], created: 1, updated: 1, rev: 1, sheet: null, ...extra });
+const page = (id: string, title: string, blocks: Block[] = [], extra: Partial<Page> = {}): Page => ({ id, title, groupId: null, blocks, arrows: [], created: 1, updated: 1, rev: 1, sheet: null, ...extra });
 
 const pages = [
-  page('holiday', 'Holiday plans', [note('<p>Book the flights to Lisbon before Friday</p>')], { tags: ['travel'], updated: 5 }),
+  page('holiday', 'Holiday plans', [note('<p>Book the flights to Lisbon before Friday</p>')], { updated: 5 }),
   page('work', 'Work notes', [list(['Email the accountant', 'Renew passport'])], { updated: 9 }),
   page('lisbon', 'Lisbon food', [note('<p>Pastel de nata</p>')], { updated: 2 }),
   page('empty', ''),
@@ -43,9 +43,8 @@ describe('finding a page', () => {
     expect(ids('friday passport')).toEqual([]);
     expect(ids('zebra')).toEqual([]);
   });
-  it('searches tags with # and still matches initials of a title', () => {
-    expect(ids('#trav')).toEqual(['holiday']);
-    expect(ids('#nothing')).toEqual([]);
+  it('still matches initials of a title', () => {
+    expect(ids('#trav')).toEqual([]); // tags are gone: a # word is just a word
     expect(ids('hp')[0]).toBe('holiday');
   });
   it('finds an untitled page by that name, and returns nothing for an empty box', () => {
@@ -84,9 +83,29 @@ describe('the search box of the library', () => {
     expect(found('holliday')).toEqual(['holiday']);
     expect(found('fligts')).toEqual(['holiday']);
   });
-  it('keeps filters strict: a tag or a quoted phrase that matches nothing stays empty', () => {
+  it('keeps filters strict: a # word or a quoted phrase that matches nothing stays empty', () => {
     expect(found('#nothing')).toEqual([]);
-    expect(found('holliday #travel')).toEqual([]);
     expect(found('"flights Lisbon"')).toEqual([]);
+  });
+});
+
+import { filterPages, hasQuickFilter, splitFilters } from '../src/lib/quickSearch';
+
+describe('filters typed in the search box', () => {
+  const now = Date.UTC(2026, 4, 10);
+  it('pulls out is: and edited: and leaves the rest alone', () => {
+    const r = splitFilters('is:database edited:week sprint plan', now);
+    expect(r.text).toBe('sprint plan');
+    expect(r.filter.kinds).toEqual(['database']);
+    expect(r.filter.since).toBe(now - 7 * 86400000);
+    expect(splitFilters('is:banana edited:never hello').text).toBe('is:banana edited:never hello');
+    expect(hasQuickFilter(splitFilters('hello').filter)).toBe(false);
+  });
+  it('filters pages by what they are and when they were edited', () => {
+    const pages = [{ id: 'a', updated: now }, { id: 'b', updated: now - 40 * 86400000 }] as never[];
+    const kind = (p: { id: string }) => (p.id === 'a' ? 'script' : 'page') as 'script' | 'page';
+    expect(filterPages(pages, splitFilters('is:script', now).filter, kind).map((p: { id: string }) => p.id)).toEqual(['a']);
+    expect(filterPages(pages, splitFilters('edited:month', now).filter, kind).map((p: { id: string }) => p.id)).toEqual(['a']);
+    expect(filterPages(pages, splitFilters('', now).filter, kind)).toHaveLength(2);
   });
 });

@@ -183,7 +183,7 @@ await tab('More'); await page.locator('.phone-sheet .side-search').tap(); await 
 await page.fill('.palette input', 'Plan'); await audit('search: typed a word');
 await closeAny();
 await tab('More'); await audit('more sheet');
-for (const entry of ['Groups', 'Tags', 'Templates', 'Archive', 'Trash']) {
+for (const entry of ['Groups', 'Templates', 'Archive', 'Trash']) {
   await page.locator(`.nav-item:has-text("${entry}")`).first().tap().catch(async () => { await tab('More'); await page.locator(`.nav-item:has-text("${entry}")`).first().tap(); });
   await audit(`library: ${entry.toLowerCase()}`);
   await tab('More');
@@ -204,15 +204,6 @@ await page.locator('.select-bar button:has-text("Cancel")').first().tap().catch(
 /* ---------------- workspaces ---------------- */
 await page.locator('.ws-toolbar').first().tap().catch(() => {});
 await audit('workspace menu');
-await closeAny();
-await page.locator('.ws-toolbar').first().tap().catch(() => {});
-await page.locator('.menu-item:has-text("Today in every workspace")').first().tap().catch(() => {});
-await audit('today in every workspace');
-await closeAny();
-await page.locator('.ws-toolbar').first().tap().catch(() => {});
-await page.locator('.menu-item:has-text("Find in every workspace")').first().tap().catch(() => {});
-await page.fill('[aria-label="Search every workspace"]', 'plan').catch(() => {});
-await audit('find in every workspace');
 await closeAny();
 await page.locator('.ws-toolbar').first().tap().catch(() => {});
 await page.locator('.menu-item:has-text("New workspace")').first().tap().catch(() => {});
@@ -326,10 +317,6 @@ await tab('More');
 await page.locator('.nav-item:has-text("Studio")').first().tap().catch(() => {});
 await audit('the Workspace screen');
 await tab('More');
-await page.locator('.nav-item:has-text("Tags")').first().tap().catch(() => {});
-await page.locator('.tag-card, .tagcard, .tag-row').first().tap().catch(() => {});
-await audit('tags: a tag opened');
-await tab('More');
 await page.locator('.nav-item:has-text("Archive")').first().tap().catch(() => {});
 await audit('archive');
 await tab('More');
@@ -356,13 +343,36 @@ await audit('sync: connected');
 await setSync({ panelOpen: false });
 await fresh('#/');
 await more('Studio');
-for (const [name, label] of [['a document', 'Blank document'], ['a spreadsheet', 'Blank spreadsheet']]) {
+for (const [name, label] of [['a script', 'Blank script'], ['a spreadsheet', 'Blank spreadsheet']]) {
   await page.locator(`button:has-text("${label}")`).first().tap().catch(() => {});
   await page.waitForTimeout(900);
   await audit(`workspace: ${name}`);
   await back();
   await more('Studio');
 }
+// a script page with the new blocks, and a database in each view
+await page.locator('button:has-text("Blank script")').first().tap();
+await page.waitForSelector('.np-title');
+await page.locator('.np-title').fill('Blocks on a phone');
+await page.keyboard.press('Enter');
+for (const q of ['callout', '2 col', 'toggle heading 1', 'table of', 'grid', 'bookmark']) {
+  await page.locator('.np-editor .ProseMirror').click();
+  await page.keyboard.press('Control+End'); await page.keyboard.press('Enter');
+  await page.keyboard.type('/' + q);
+  await page.waitForSelector('.np-slash', { timeout: 4000 }).catch(() => {});
+  await page.keyboard.press('Enter'); await page.waitForTimeout(200);
+  if (q === 'bookmark') await page.keyboard.press('Escape');
+  else await page.keyboard.type('words');
+}
+await audit('script: new blocks');
+await page.locator('.np-aa').first().tap(); await page.waitForTimeout(300); await audit('script: style menu'); await closeAny();
+await back(); await more('Studio');
+await page.locator('button:has-text("Task tracker")').first().tap();
+await page.waitForSelector('.db-tabs');
+await audit('database: table');
+await page.locator('.db-tab:has-text("Board")').tap(); await audit('database: board');
+await page.locator('.db-tab:has-text("Calendar")').tap(); await audit('database: calendar');
+await page.locator('.db-tabs .db-add, .db-tabs button:has-text("+")').first().tap().catch(() => {}); await page.waitForTimeout(300); await audit('database: add a view'); await closeAny();
 await fresh('#/page/sp');
 await page.locator('.tools button:has-text("Draw")').first().tap().catch(() => {});
 await page.waitForTimeout(1500);

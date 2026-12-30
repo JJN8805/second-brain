@@ -7,13 +7,13 @@ vi.mock('@tauri-apps/api/path', () => fakePath);
 
 import { createTauriStorage } from '../src/storage/tauri';
 import { buildBackup, parseBackup, restoreBackup } from '../src/lib/backup';
-import { cardInitial, cardLabel, cardParts, cardText, newCardBlocks, searchCards, withCover, COVER_W, cardTagCounts } from '../src/lib/cards';
+import { cardInitial, cardLabel, cardParts, cardText, newCardBlocks, searchCards, withCover, COVER_W } from '../src/lib/cards';
 import { cardsOf, isCard, kindOf, libraryPages } from '../src/lib/pages';
 import type { NotesStorage } from '../src/storage/types';
 import type { Block, Group, Page } from '../src/types';
 
 const card = (id: string, title: string, blocks: Block[] = newCardBlocks(), extra: Partial<Page> = {}): Page => ({
-  id, title, groupId: null, tags: [], blocks, arrows: [], kind: 'card', created: 1, updated: 1, rev: 0, ...extra,
+  id, title, groupId: null, blocks, arrows: [], kind: 'card', created: 1, updated: 1, rev: 0, ...extra,
 });
 const text = (id: string, html: string, z = 1): Block => ({ id, type: 'note', style: 'text', x: 0, y: 0, w: 200, h: 40, z, html }) as Block;
 const image = (id: string, z = 2): Block => ({ id, type: 'image', x: 0, y: 0, w: 100, h: 100, z, imageId: 'img1', aspect: 1 }) as Block;
@@ -79,38 +79,15 @@ describe('the cover', () => {
 describe('searching cards', () => {
   const cards = [
     card('1', 'Tokyo trip', [text('t', '<p>Flights and hotels</p>')]),
-    card('2', 'Recipes', [text('t', '<p>Miso soup from Tokyo</p>')], { tags: ['food'] }),
+    card('2', 'Recipes', [text('t', '<p>Miso soup from Tokyo</p>')]),
     card('3', 'Garden', [text('t', '<p>Tomatoes</p>')]),
   ];
-  it('matches the label, the details and the tags, every word', () => {
+  it('matches the label and the details, every word', () => {
     expect(searchCards(cards, 'tokyo').map((c) => c.id)).toEqual(['1', '2']);
     expect(searchCards(cards, 'tokyo hotels').map((c) => c.id)).toEqual(['1']);
-    expect(searchCards(cards, 'FOOD').map((c) => c.id)).toEqual(['2']);
+    expect(searchCards(cards, 'MISO').map((c) => c.id)).toEqual(['2']);
     expect(searchCards(cards, 'zzz')).toEqual([]);
     expect(searchCards(cards, '  ')).toEqual(cards);
-  });
-});
-
-describe('tags of cards', () => {
-  const cards = [
-    card('1', 'Tokyo', [text('t', '<p>garden party</p>')], { tags: ['travel'], groupId: 'g1' }),
-    card('2', 'Garden', [text('t', '<p>x</p>')], { tags: ['plants', 'travel'], groupId: 'g2' }),
-    card('3', 'Loose', [text('t', '<p>x</p>')], { tags: [] }),
-  ];
-
-  it('finds cards by exact tag with #tag or tag:tag, and combines it with words', () => {
-    expect(searchCards(cards, '#travel').map((c) => c.id)).toEqual(['1', '2']);
-    expect(searchCards(cards, 'tag:Plants').map((c) => c.id)).toEqual(['2']);
-    expect(searchCards(cards, '#travel #plants').map((c) => c.id)).toEqual(['2']);
-    expect(searchCards(cards, '#travel garden').map((c) => c.id)).toEqual(['1', '2']);
-    expect(searchCards(cards, '#trav')).toEqual([]); // a tag must match whole, unlike a word
-    expect(searchCards(cards, '#')).toEqual(cards); // a bare # is no filter
-    expect(searchCards(cards, 'plan').map((c) => c.id)).toEqual(['2']); // plain words still match inside tags
-  });
-
-  it('counts tags, most used first', () => {
-    expect(cardTagCounts(cards)).toEqual([{ tag: 'travel', count: 2 }, { tag: 'plants', count: 1 }]);
-    expect(cardTagCounts([card('x', 'X', [], { tags: ['a', 'a'] })])).toEqual([{ tag: 'a', count: 1 }]);
   });
 });
 
@@ -131,11 +108,11 @@ describe('cards in storage', () => {
     expect(pages.find((p) => p.id === 'c1')?.kind).toBe('card');
   });
 
-  it('keep their tags and set, and carry them to the other device', async () => {
+  it('keep their set, and carry them to the other device', async () => {
     useDevice('cards-a');
-    await a.savePage(card('c1', 'Tokyo', [text('t', '<p>x</p>')], { tags: ['travel'], groupId: 'g1' }));
+    await a.savePage(card('c1', 'Tokyo', [text('t', '<p>x</p>')], { groupId: 'g1' }));
     const got = (await a.loadAll()).pages.find((p) => p.id === 'c1');
-    expect(got).toMatchObject({ tags: ['travel'], groupId: 'g1', kind: 'card' });
+    expect(got).toMatchObject({ groupId: 'g1', kind: 'card' });
   });
 
   it('go to the trash like pages do, and keep their kind there', async () => {

@@ -815,7 +815,7 @@ export function Canvas({ pageId }: { pageId: string }) {
     }
     if (!onEmpty || e.button !== 0) return;
     blurInside();
-    // Clicking the page itself also ends typing in the title or tag fields, so the one-letter keys work again right away.
+    // Clicking the page itself also ends typing in the title field, so the one-letter keys work again right away.
     const typing = document.activeElement;
     if (typing instanceof HTMLElement && isEditableTarget(typing)) typing.blur();
     if (e.pointerType === 'touch') {

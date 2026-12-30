@@ -216,7 +216,7 @@ export function applyAdd(pages: readonly Page[], a: Extract<WidgetAction, { type
   const z = (inbox?.blocks.reduce((m, b) => Math.max(m, b.z || 0), 0) ?? 0) + 1;
   const list: Block = { id: mkId(), type: 'checklist', x: 40, y, w: 288, h: 48, z, items: [item] };
   if (inbox) return { page: { ...inbox, blocks: [...inbox.blocks, list], updated: Math.max(inbox.updated, a.at) }, created: false };
-  const page: Page = { id: mkId(), title: INBOX_TITLE, groupId: null, tags: [], blocks: [list], arrows: [], created: a.at, updated: a.at, rev: 0, sheet: sheetForContent([list]), ...(workspace ? { workspace } : {}) };
+  const page: Page = { id: mkId(), title: INBOX_TITLE, groupId: null, blocks: [list], arrows: [], created: a.at, updated: a.at, rev: 0, sheet: sheetForContent([list]), ...(workspace ? { workspace } : {}) };
   return { page, created: true };
 }
 

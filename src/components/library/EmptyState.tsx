@@ -63,7 +63,7 @@ export function EmptyState({ total, filter, query }: { total: number; filter: Fi
       <h2>{query ? 'No pages match your search' : 'Nothing here yet'}</h2>
       <p>
         {query
-          ? 'Try a different word, or clear the search. You can narrow by #tag, has:image, in:group, after:date and before:date.'
+          ? 'Try a different word, or clear the search. You can narrow by has:image, in:group, after:date and before:date.'
           : filter.kind === 'group'
             ? 'Create a page here, or drag a page card onto this group on the Groups page.'
             : canvas ? 'Create a page to get started.' : 'Start a document or a spreadsheet from Studio.'}

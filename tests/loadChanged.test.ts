@@ -10,7 +10,7 @@ import { createWebStorage } from '../src/storage/web';
 import type { NotesStorage } from '../src/storage/types';
 import type { Page } from '../src/types';
 
-const page = (id: string): Page => ({ id, title: id, groupId: null, tags: [], blocks: [], arrows: [], created: 1, updated: 1, rev: 0 });
+const page = (id: string): Page => ({ id, title: id, groupId: null, blocks: [], arrows: [], created: 1, updated: 1, rev: 0 });
 
 describe.each([
   ['desktop', async () => (useDevice('d'), createTauriStorage())],

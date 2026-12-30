@@ -1,21 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { buildGraph, DEFAULT_GRAPH_OPTIONS, matchIds, nodeRadius, tagNodeId } from '../src/lib/graphModel';
+import { buildGraph, DEFAULT_GRAPH_OPTIONS, matchIds, nodeRadius } from '../src/lib/graphModel';
 import { ALPHA_MIN, bounds, createSim, DEFAULT_FORCES, reheat, settle, stepSim } from '../src/lib/graphSim';
 import { buildScene, matchNodes, sceneRadius } from '../src/lib/scene3d';
 import { buildTree, clampDist, clampPitch, coneLayout, DEFAULT_CAMERA, easeCamera, flatten, frame, pick, project, segmentDistance, unproject, visible } from '../src/lib/tree3d';
 import type { Block, Group, Page } from '../src/types';
 
 const note = (id: string, html: string, o: Partial<Block> = {}): Block => ({ id, type: 'note', style: 'text', x: 0, y: 0, w: 100, h: 40, z: 1, html, ...o }) as Block;
-const page = (id: string, title: string, blocks: Block[] = [], o: Partial<Page> = {}): Page => ({ id, title, groupId: null, tags: [], blocks, arrows: [], created: 1, updated: 1, rev: 1, ...o });
+const page = (id: string, title: string, blocks: Block[] = [], o: Partial<Page> = {}): Page => ({ id, title, groupId: null, blocks, arrows: [], created: 1, updated: 1, rev: 1, ...o });
 const map = (...ps: Page[]) => Object.fromEntries(ps.map((p) => [p.id, p]));
 const group = (id: string, name: string, parentId: string | null = null): Group => ({ id, name, color: 'teal', parentId });
 
 describe('the graph model', () => {
   const pages = map(
-    page('a', 'Alpha', [note('1', '[[Beta]]')], { tags: ['x', 'y'], groupId: 'g1' }),
-    page('b', 'Beta', [], { tags: ['x'], groupId: 'g1' }),
+    page('a', 'Alpha', [note('1', '[[Beta]]')], { groupId: 'g1' }),
+    page('b', 'Beta', [], { groupId: 'g1' }),
     page('c', 'Gamma'),
-    page('k', 'Kay', [], { kind: 'card', tags: ['y'] }),
+    page('k', 'Kay', [], { kind: 'card' }),
   );
   const groups = [group('g1', 'Work')];
   it('has pages and cards, with links counted both ways', () => {
@@ -24,19 +24,11 @@ describe('the graph model', () => {
     expect(g.nodes.find((n) => n.id === 'a')).toMatchObject({ links: 1, groupId: 'g1', kind: 'page' });
     expect(g.edges).toMatchObject([{ from: 'a', to: 'b', kind: 'text' }]);
   });
-  it('can show tags as nodes joined to the pages that use them, and counts those links', () => {
-    const g = buildGraph(pages, groups, { ...DEFAULT_GRAPH_OPTIONS, tags: true });
-    expect(g.nodes.find((n) => n.id === tagNodeId('x'))).toMatchObject({ kind: 'tag', title: '#x', links: 2 });
-    expect(g.edges.filter((e) => e.kind === 'tag')).toHaveLength(4); // a-x, a-y, b-x, k-y
-    expect(g.nodes.find((n) => n.id === 'a')!.links).toBe(3);
-  });
   it('can hide what nothing is joined to', () => {
     expect(buildGraph(pages, groups, { ...DEFAULT_GRAPH_OPTIONS, orphans: false }).nodes.map((n) => n.id).sort()).toEqual(['a', 'b']);
-    expect(buildGraph(pages, groups, { ...DEFAULT_GRAPH_OPTIONS, orphans: false, tags: true }).nodes.map((n) => n.id).sort()).toEqual(['a', 'b', 'k', 'tag:x', 'tag:y']);
   });
-  it('narrows to a group or a tag', () => {
+  it('narrows to a group', () => {
     expect(buildGraph(pages, groups, { ...DEFAULT_GRAPH_OPTIONS, groupId: 'g1' }).nodes.map((n) => n.id).sort()).toEqual(['a', 'b']);
-    expect(buildGraph(pages, groups, { ...DEFAULT_GRAPH_OPTIONS, tag: 'y' }).nodes.map((n) => n.id).sort()).toEqual(['a', 'k']);
   });
   it('shows only what is near one page', () => {
     const g = buildGraph(pages, groups, { ...DEFAULT_GRAPH_OPTIONS, here: 'a', depth: 1 });
@@ -257,11 +249,11 @@ describe('the graph view settings', () => {
 
 describe('the combined scene', () => {
   const pages = map(
-    page('a', 'Alpha', [note('1', '<h1>Intro</h1><p>[[Beta]]</p>', { links: [{ page: 'c' }] })], { tags: ['x'], groupId: 'g1' }),
-    page('b', 'Beta', [], { tags: ['x'], groupId: 'g2' }),
+    page('a', 'Alpha', [note('1', '<h1>Intro</h1><p>[[Beta]]</p>', { links: [{ page: 'c' }] })], { groupId: 'g1' }),
+    page('b', 'Beta', [], { groupId: 'g2' }),
     page('c', 'Gamma', [], { groupId: 'g2' }),
     page('o', 'Orphan'),
-    page('k', 'Kay', [], { kind: 'card', tags: ['x'] }),
+    page('k', 'Kay', [], { kind: 'card' }),
   );
   const groups = [group('g1', 'Work'), group('g2', 'Home'), group('g3', 'Empty')];
   const opts = { ...DEFAULT_GRAPH_OPTIONS, headings: false };
@@ -272,17 +264,11 @@ describe('the combined scene', () => {
     expect(ids(s.tree)).toEqual(expect.arrayContaining(['root', 'g:g1', 'g:g2', 'g:g3', 'p:a', 'p:b', 'p:c', 'p:o', 'c:k', 'sec:cards']));
     expect(s.edges.map((e) => `${e.from}>${e.to}:${e.kind}`).sort()).toEqual(['p:a>p:b:text', 'p:a>p:c:box']);
   });
-  it('puts tags in a section of their own and joins them to what uses them', () => {
-    const s = buildScene(pages, groups, { ...opts, tags: true });
-    expect(ids(s.tree)).toEqual(expect.arrayContaining(['sec:tags', 'tag:x']));
-    expect(s.edges.filter((e) => e.kind === 'tag').map((e) => `${e.from}>${e.to}`).sort()).toEqual(['c:k>tag:x', 'p:a>tag:x', 'p:b>tag:x']);
-    expect(flatten(s.tree).find((n) => n.id === 'tag:x')).toMatchObject({ kind: 'tag', links: 3 });
-  });
   it('puts the headings under their pages when asked', () => {
     expect(ids(buildScene(pages, groups, opts).tree).some((i) => i.startsWith('h:'))).toBe(false);
     expect(ids(buildScene(pages, groups, { ...opts, headings: true }).tree).some((i) => i.startsWith('h:a:'))).toBe(true);
   });
-  it('filters: orphans, a group, a tag, and the neighbourhood of a page; groups left empty go', () => {
+  it('filters: orphans, a group, and the neighbourhood of a page; groups left empty go', () => {
     const noOrphans = buildScene(pages, groups, { ...opts, orphans: false });
     expect(ids(noOrphans.tree)).not.toContain('p:o');
     expect(ids(noOrphans.tree)).not.toContain('g:g3');
@@ -291,8 +277,6 @@ describe('the combined scene', () => {
     expect(ids(home.tree).filter((i) => i.startsWith('p:'))).toEqual(expect.arrayContaining(['p:b', 'p:c']));
     expect(ids(home.tree)).not.toContain('p:a');
     expect(ids(home.tree)).not.toContain('g:g1');
-    const tagged = buildScene(pages, groups, { ...opts, tag: 'x' });
-    expect(ids(tagged.tree).filter((i) => i.startsWith('p:')).sort()).toEqual(['p:a', 'p:b']);
     const near = buildScene(pages, groups, { ...opts, here: 'c', depth: 1 });
     expect(ids(near.tree).filter((i) => i.startsWith('p:')).sort()).toEqual(['p:a', 'p:c']);
   });

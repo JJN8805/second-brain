@@ -139,7 +139,7 @@ function MenuHost() {
         }
         const split = splitKeyHint(it.label);
         return (
-          <button key={i} role="menuitem" className={'menu-item' + (it.danger ? ' danger' : '')} onClick={() => run(it.action)}>
+          <button key={i} role="menuitem" className={'menu-item' + (it.danger ? ' danger' : '') + (it.accent ? ' accent' : '')} onClick={() => run(it.action)}>
             {it.dot && <span className="dot" style={{ background: colorVar(it.dot) }} />}
             {!it.dot && (it.icon !== undefined ? it.icon : iconForLabel(it.label)) && (
               <span className="menu-ico" aria-hidden="true"><Icon name={(it.icon !== undefined ? it.icon : iconForLabel(it.label))!} size={17} /></span>

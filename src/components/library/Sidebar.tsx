@@ -1,3 +1,4 @@
+import { PageTree } from './PageTree';
 import { collectReminders, isDone } from '../../lib/reminders';
 import { APP_NAME, buildInfo } from '../../lib/appInfo';
 import { useMemo, useState } from 'react';
@@ -8,7 +9,6 @@ import { usePrefs } from '../../store/prefs';
 import { Avatar } from '../ui/Avatar';
 import { loadTrash, setFilter, setPageGroup, useNotes } from '../../store/notes';
 import { toast } from '../../store/ui';
-import { tagSummaries } from '../../lib/browse';
 import { Icon, type IconName } from '../ui/Icon';
 import { SyncButton } from '../sync/SyncPanel';
 import { COARSE, PAGE_MIME, openNewPage } from './shared';
@@ -42,7 +42,6 @@ function NewButton() {
 export function Sidebar({ pages, groups, filter }: { pages: Page[]; groups: Group[]; filter: Filter }) {
   const storageKind = useNotes((s) => s.storageKind);
   const storageLocation = useNotes((s) => s.storageLocation);
-  const tagCount = useMemo(() => tagSummaries(pages).length, [pages]);
   const groupIds = new Set(groups.map((g) => g.id));
   const cardCount = useNotes((s) => cardsOf(s.pages).length);
   const trashCount = useNotes((s) => s.trash.length);
@@ -59,13 +58,12 @@ export function Sidebar({ pages, groups, filter }: { pages: Page[]; groups: Grou
   const remindersOn = useFeature('reminders');
   const reminderCount = useNotes((s) => collectReminders(Object.values(s.pages)).filter((e) => !isDone(e)).length);
   const groupsOn = useFeature('groups');
-  const tagsOn = useFeature('tags');
   const cardsOn = useFeature('cards');
   const templatesOn = useFeature('templates');
   const syncOn = useFeature('sync');
 
   return (
-    <nav className="sidebar" aria-label="Pages, groups and tags">
+    <nav className="sidebar" aria-label="Pages and groups">
       <div className="brand">
         <span className="brand-mark" />
         Second Brain
@@ -86,6 +84,7 @@ export function Sidebar({ pages, groups, filter }: { pages: Page[]; groups: Grou
       </button>
 
       <PageShortcuts />
+      <PageTree />
 
       <div className="side-section" aria-label="Library">
         <div className="side-head">Library</div>
@@ -95,13 +94,12 @@ export function Sidebar({ pages, groups, filter }: { pages: Page[]; groups: Grou
         {journalOn && <NavItem icon="book" label="Journal" count={journalCount} active={filter.kind === 'journal'} onClick={() => setFilter({ kind: 'journal' })} />}
       </div>
 
-      {(groupsOn || tagsOn) && (
+      {groupsOn && (
         <div className="side-section" aria-label="Organize">
           <div className="side-head">Organize</div>
           {groupsOn && (
             <NavItem icon="folder" label="Groups" count={groups.length} active={filter.kind === 'groups' || filter.kind === 'group'} onClick={() => setFilter({ kind: 'groups' })} />
           )}
-          {tagsOn && <NavItem icon="tag" label="Tags" count={tagCount} active={filter.kind === 'tags' || filter.kind === 'tag'} onClick={() => setFilter({ kind: 'tags' })} />}
           {groupsOn && ungrouped > 0 && (
             <NavItem icon="pages" label="Not in a group" count={ungrouped} active={filter.kind === 'ungrouped'} onClick={() => setFilter({ kind: 'ungrouped' })} dropGroup={null} />
           )}

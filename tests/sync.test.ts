@@ -42,7 +42,7 @@ const send = <T,>(req: SyncRequest): Promise<T> =>
 const sync = () => syncWithLaptop(phone.sync, send);
 
 function page(id: string, title: string, extra: Partial<Page> = {}): Page {
-  return { id, title, groupId: null, tags: [], blocks: [], arrows: [], created: 1, updated: 1, rev: 0, ...extra };
+  return { id, title, groupId: null, blocks: [], arrows: [], created: 1, updated: 1, rev: 0, ...extra };
 }
 
 /** Save the way the app does: with the revision last read from disk. */
@@ -66,14 +66,14 @@ describe('Wi-Fi sync', () => {
     useDevice('laptop');
     const imageId = await laptop.putImage(new Blob([new Uint8Array([1, 2, 3, 4])], { type: 'image/png' }));
     await save(laptop, page('a', 'Groundwater notes', {
-      groupId: 'g1', tags: ['research'],
+      groupId: 'g1',
       blocks: [{ id: 'b1', type: 'image', x: 0, y: 0, w: 10, h: 10, z: 1, imageId, aspect: 1 }],
     }));
 
     const r = await sync();
     expect(r.received).toBe(2);
     const all = await phone.loadAll();
-    expect(all.pages.map((p) => [p.title, p.groupId, p.tags])).toEqual([['Groundwater notes', 'g1', ['research']]]);
+    expect(all.pages.map((p) => [p.title, p.groupId])).toEqual([['Groundwater notes', 'g1']]);
     expect(all.groups).toEqual([{ id: 'g1', name: 'ML projects', color: 'teal', parentId: null }]);
     expect((await phone.sync.readImage(imageId))?.data).toBe((await laptop.sync.readImage(imageId))?.data);
 
@@ -194,7 +194,7 @@ describe('Wi-Fi sync', () => {
   });
 
   it('reads a page sent by an older app version (no arrows field) without crashing', async () => {
-    const old = { id: 'old-page', etag: 'e1', deleted: false, title: 'From old phone', groupId: null, tags: [], blocks: [], created: 1, updated: 1 };
+    const old = { id: 'old-page', etag: 'e1', deleted: false, title: 'From old phone', groupId: null, blocks: [], created: 1, updated: 1 };
     const ok = await laptop.sync.applyRemoteIf('page', old as unknown as PageRecord, null);
     expect(ok).toBe(true);
     const loaded = await laptop.loadPage('old-page');
@@ -297,7 +297,7 @@ describe('Local saving with tombstones', () => {
     const upgraded = await device('upgraded');
 
     const all = await upgraded.loadAll();
-    expect(all.pages.map((p) => [p.title, p.groupId, p.tags, p.arrows, p.rev])).toEqual([['Written before sync existed', 'g', ['x'], [], 3]]);
+    expect(all.pages.map((p) => [p.title, p.groupId, p.arrows, p.rev])).toEqual([['Written before sync existed', 'g', [], 3]]);
     expect(all.groups).toEqual([{ id: 'g', name: 'Old group', color: 'moss', parentId: null }]);
     const meta = await upgraded.sync.listMeta('page');
     expect(meta[0].etag).toMatch(/^[0-9a-f]{18}$/);

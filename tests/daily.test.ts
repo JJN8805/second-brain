@@ -17,7 +17,7 @@ import { usePrefs } from '../src/store/prefs';
 import { DAILY_GROUP_ID, openDailyPage, resolveDailyDuplicates, restoreFromTrash, useNotes } from '../src/store/notes';
 import type { Page } from '../src/types';
 
-const base = (extra: Partial<Page>): Page => ({ id: 'x', title: '', groupId: null, tags: [], blocks: [], arrows: [], created: 1, updated: 1, rev: 1, ...extra });
+const base = (extra: Partial<Page>): Page => ({ id: 'x', title: '', groupId: null, blocks: [], arrows: [], created: 1, updated: 1, rev: 1, ...extra });
 const templates = () => Object.fromEntries(builtinTemplates().map((r) => [r.id, { ...r, rev: 0 } as Page]));
 const live = () => libraryPages(useNotes.getState().pages);
 
@@ -75,7 +75,7 @@ describe('opening a daily page', () => {
     vi.stubGlobal('document', { hidden: false, addEventListener() {}, removeEventListener() {} });
     vi.spyOn(console, 'error').mockImplementation(() => {});
     usePrefs.setState({ dailyTemplate: null });
-    useNotes.setState({ filter: { kind: 'tag', tag: 'work' }, groups: [], pages: templates() });
+    useNotes.setState({ filter: { kind: 'group', id: 'work' }, groups: [], pages: templates() });
   });
   afterEach(() => vi.restoreAllMocks());
 
@@ -93,9 +93,9 @@ describe('opening a daily page', () => {
     expect(live()).toHaveLength(2);
   });
 
-  it('is titled by the date and holds the date, with no tags and no group (the Journal holds it), even when opened while viewing a tag', () => {
+  it('is titled by the date and holds the date, with no group (the Journal holds it), even when opened while viewing a group', () => {
     const p = openDailyPage('2026-10-19');
-    expect(p).toMatchObject({ title: 'Mon, 19 Oct 2026', dailyDate: '2026-10-19', groupId: null, tags: [], kind: 'page' });
+    expect(p).toMatchObject({ title: 'Mon, 19 Oct 2026', dailyDate: '2026-10-19', groupId: null, kind: 'page' });
   });
 
   it('makes no Daily group any more, and leaves one that older versions made alone', () => {

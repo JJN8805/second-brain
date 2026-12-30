@@ -17,7 +17,7 @@ const T0 = new Date(2026, 5, 1, 9, 0).getTime();
 let a: NotesStorage;
 let b: NotesStorage;
 
-const page = (id: string, title: string, extra: Partial<Page> = {}): Page => ({ id, title, groupId: null, tags: [], blocks: [], arrows: [], created: 1, updated: 1, rev: 0, ...extra });
+const page = (id: string, title: string, extra: Partial<Page> = {}): Page => ({ id, title, groupId: null, blocks: [], arrows: [], created: 1, updated: 1, rev: 0, ...extra });
 const text = (id: string, html: string) => ({ id, type: 'note', style: 'text', x: 0, y: 0, w: 200, h: 40, z: 1, html }) as Block;
 const image = (id: string, imageId: string) => ({ id, type: 'image', x: 0, y: 0, w: 200, h: 100, z: 2, imageId }) as Block;
 
@@ -57,7 +57,7 @@ describe('Trash', () => {
   });
 
   it('purging keeps the tombstone but empties it, with a new etag so it syncs', async () => {
-    await save(a, page('1', 'Secret', { blocks: [text('t', 'x')], tags: ['k'] }));
+    await save(a, page('1', 'Secret', { blocks: [text('t', 'x')] }));
     await a.deletePage('1');
     const before = (await a.sync.listMeta('page'))[0];
     await a.purgePage('1');

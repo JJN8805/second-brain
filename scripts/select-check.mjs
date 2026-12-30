@@ -125,7 +125,7 @@ check('both are in the Trash', (await page.locator('.card.trashed').count()) ===
 /* ---- leaving the screen ends picking ---- */
 await page.click('.nav-item:has-text("All pages")');
 await page.click('.controls button:has-text("Select")');
-await page.click('.nav-item:has-text("Tags")');
+await page.click('.nav-item:has-text("Groups")');
 check('going to another screen ends picking', (await page.locator('.select-bar').count()) === 0);
 
 check('no console errors', errors.length === 0, errors.join(' | '));

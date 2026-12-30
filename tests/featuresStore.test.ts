@@ -31,7 +31,7 @@ describe('the stored feature choice', () => {
     await loadFeatures(settings({ 'features.disabled': '["journal","from-the-future","cards"]' }));
     expect(useFeatures.getState().disabled).toEqual(['journal', 'cards']);
     expect(featureOn('journal')).toBe(false);
-    expect(featureOn('tags')).toBe(true);
+    expect(featureOn('groups')).toBe(true);
   });
   it('a saved "Workspace off" stays off after a restart', async () => {
     const s = settings({ 'addons.enabled': '[]', 'addons.workspaceDefaulted': '1' });
@@ -68,7 +68,7 @@ describe('the stored feature choice', () => {
     }
     await applyProfile('office', s);
     expect(featureOn('sheet')).toBe(true);
-    expect(featureOn('script')).toBe(false);
+    expect(featureOn('doc')).toBe(true);
     expect(featureOn('canvas')).toBe(false);
     expect(JSON.parse(s.data.get('addons.enabled')!)).toEqual(['office']);
   });

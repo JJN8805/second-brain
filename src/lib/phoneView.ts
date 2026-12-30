@@ -21,11 +21,11 @@ export function fitWidthStart(content: { minX: number; minY: number; maxX: numbe
 /** Which bottom tab a library screen belongs to (`more` for everything the tabs do not show). */
 export type PhoneTab = 'pages' | 'journal' | 'cards' | 'more';
 export function tabOf(kind: string): PhoneTab {
-  if (['all', 'group', 'groups', 'ungrouped', 'tag', 'tags'].includes(kind)) return 'pages';
+  if (['all', 'group', 'groups', 'ungrouped'].includes(kind)) return 'pages';
   if (kind === 'journal') return 'journal';
   if (kind === 'cards') return 'cards';
   return 'more';
 }
 
 /** Whether the "new page" button floats over this screen (the screens that list pages). */
-export const showsNewPage = (kind: string): boolean => ['all', 'group', 'ungrouped', 'tag'].includes(kind);
+export const showsNewPage = (kind: string): boolean => ['all', 'group', 'ungrouped'].includes(kind);

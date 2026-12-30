@@ -25,7 +25,7 @@ export interface DialogReq {
 }
 
 export type MenuItem =
-  | { label: string; action: () => void; danger?: boolean; check?: boolean; dot?: GroupColor; /** A picture for it; without one, a picture is chosen by what the words mean (`lib/menuIcons.ts`). */ icon?: IconName | null }
+  | { label: string; action: () => void; danger?: boolean; /** Stands out as the way to make something new (accent colour, bold). */ accent?: boolean; check?: boolean; dot?: GroupColor; /** A picture for it; without one, a picture is chosen by what the words mean (`lib/menuIcons.ts`). */ icon?: IconName | null }
   | { heading: string }
   | { separator: true }
   | { swatches: true; title?: string; current: string; pick: (c: GroupColor) => void }
@@ -53,6 +53,7 @@ export function toast(message: string, action?: ToastMsg['action'], ms = 4500, o
   const id = ++seq;
   useUi.setState((s) => ({ toasts: [...s.toasts.slice(-2), { id, message, action, owner }] }));
   window.setTimeout(() => dismissToast(id), ms);
+  return id;
 }
 /** Removes the toasts that belong to a page (called when the page is left). */
 export function dismissToastsOwnedBy(owner: string) {
@@ -83,6 +84,15 @@ export function confirmDanger(title: string, text: string, okLabel: string): Pro
   return new Promise((resolve) => {
     useUi.setState({
       dialog: { id: ++seq, title, text, okLabel, danger: true, resolve: (v) => resolve(v === true) },
+    });
+  });
+}
+
+/** An ordinary yes/no question (not styled as a warning). */
+export function confirmPlain(title: string, text: string, okLabel: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    useUi.setState({
+      dialog: { id: ++seq, title, text, okLabel, danger: false, resolve: (v) => resolve(v === true) },
     });
   });
 }

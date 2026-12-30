@@ -45,7 +45,6 @@ export function ensureAttendancePage(sourceId: string, blockId: string): string 
   const page = createPage({
     title: attendanceTitle(src.title),
     groupId: src.groupId,
-    tags: [],
     kind: 'page',
     blocks: blocks.filter((b) => b.type !== 'image'),
   });

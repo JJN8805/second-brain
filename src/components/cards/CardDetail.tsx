@@ -15,7 +15,6 @@ import { soloCtx } from '../editor/soloCtx';
 import { cardPictureSources, useAddons } from '../../addons/store';
 import { CardLinks } from './CardLinks';
 import { confirmsOnEnter, enterKey } from '../../lib/enterConfirm';
-import { CardTags } from './CardTags';
 import { FolderOptions } from './FolderSelect';
 import { fileCard } from '../../store/cardFolders';
 import { folderOfCard } from '../../lib/cardFolders';
@@ -92,7 +91,7 @@ export function CardDetail({ cardId, onClose: onCloseProp }: { cardId: string; o
         aria-modal="true"
         aria-label={`Card: ${cardLabel(card)}`}
         onKeyDown={(e) => {
-          // Enter does what Done does: from the label, or Ctrl+Enter from the details. The tag field keeps Enter for adding a tag.
+          // Enter does what Done does: from the label, or Ctrl+Enter from the details.
           if (!sourceOpen.current && confirmsOnEnter(enterKey(e))) {
             e.preventDefault();
             e.stopPropagation();
@@ -129,7 +128,6 @@ export function CardDetail({ cardId, onClose: onCloseProp }: { cardId: string; o
           onChange={(e) => setCardLabel(cardId, e.target.value)}
         />
         <div className="cd-meta">
-          <CardTags cardId={cardId} />
           <label className="cd-set">
             <span>Folder</span>
             <select className="field" aria-label="Folder or section this card is in" value={folderOfCard(card, folders) ?? ''} onChange={(e) => fileCard(cardId, e.target.value || null)}>

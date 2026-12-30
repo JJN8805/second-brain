@@ -14,7 +14,7 @@ import { addBlock, BLOCK_DEFAULTS, setColor, undo, useNotes } from '../src/store
 import type { Block, Page, NoteBlock } from '../src/types';
 
 const sticky = (extra: Partial<NoteBlock> = {}): NoteBlock => ({ id: 's1', type: 'note', style: 'sticky', x: 0, y: 0, w: 200, h: 200, z: 1, html: '<p>Buy milk</p>', tint: 'yellow', ...extra });
-const page = (blocks: Block[]): Page => ({ id: 'p', title: 'T', groupId: null, tags: [], blocks, arrows: [], created: 1, updated: 1, rev: 1 });
+const page = (blocks: Block[]): Page => ({ id: 'p', title: 'T', groupId: null, blocks, arrows: [], created: 1, updated: 1, rev: 1 });
 
 /** A settings store that remembers in memory. */
 const settings = () => {

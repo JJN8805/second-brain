@@ -16,7 +16,7 @@ export function ArchiveView() {
   const query = useNotes((s) => s.query);
   const all = useMemo(() => archivedPages(pages), [pages]);
   const q = query.trim().toLowerCase();
-  const list = q ? all.filter((p) => (p.title || '').toLowerCase().includes(q) || p.tags.some((t) => t.toLowerCase().includes(q))) : all;
+  const list = q ? all.filter((p) => (p.title || '').toLowerCase().includes(q)) : all;
   return (
     <>
       <div className="main-head">

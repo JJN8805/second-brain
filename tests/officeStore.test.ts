@@ -4,7 +4,7 @@ vi.mock('../src/store/ui', () => ({ toast: () => {}, openMenu: () => {}, useUi: 
 
 import { docBlock, pageApp, scriptBlock, sheetBlock } from '../src/lib/office/app';
 import { formatCells, insertLines } from '../src/lib/office/sheetModel';
-import { createOfficePage, editSheet, gridOf, setDocSize, setFreeze } from '../src/store/office';
+import { createOfficePage, editSheet, gridOf, setDocLook, setFreeze } from '../src/store/office';
 import { undo, useNotes } from '../src/store/notes';
 
 const page = (id: string) => useNotes.getState().pages[id];
@@ -19,8 +19,8 @@ describe('making Workspace pages', () => {
   it('each kind starts as an ordinary page with the right marked box, and no edges', () => {
     const d = createOfficePage('doc', 'doc-report')!;
     const s = createOfficePage('sheet', 'sheet-budget')!;
-    const p = createOfficePage('script', 'script-screenplay')!;
-    expect([pageApp(d), pageApp(s), pageApp(p)]).toEqual(['doc', 'sheet', 'doc']); // a script is written as a document
+    const p = createOfficePage('doc', 'script-screenplay')!;
+    expect([pageApp(d), pageApp(s), pageApp(p)]).toEqual(['doc', 'sheet', 'doc']); // a script and a document are the same kind of page now
     expect([d.sheet, s.sheet, p.sheet]).toEqual([null, null, null]);
     expect(docBlock(d.blocks)!.html).toContain('Summary');
     expect(docBlock(p.blocks)!.html).toContain('<h2>');
@@ -59,11 +59,15 @@ describe('a spreadsheet page', () => {
   });
 });
 
-describe('a document page', () => {
-  it('changes paper size and the width of the sheet with it', () => {
+describe('a script page', () => {
+  it('keeps its look choices on the page, and only the ones that differ from the default', () => {
     const d = createOfficePage('doc', 'doc-blank')!;
-    setDocSize(d.id, 'a4');
-    expect(docBlock(page(d.id).blocks)).toMatchObject({ w: 794, doc: { page: true, size: 'a4' } });
+    expect(d.title).toBe('');
+    setDocLook(d.id, { full: true });
+    setDocLook(d.id, { font: 'serif' });
+    expect(docBlock(page(d.id).blocks)).toMatchObject({ doc: { page: true, full: true, font: 'serif' } });
+    setDocLook(d.id, { full: false, font: 'sans' });
+    expect(docBlock(page(d.id).blocks)!.doc).toEqual({ page: true });
   });
 });
 

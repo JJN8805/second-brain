@@ -30,7 +30,7 @@ describe('the starter templates', () => {
     expect(t.map((x) => x.title)).toEqual(expect.arrayContaining(['Form builder', 'Registration form', 'Feedback survey', 'Mind map', 'Kanban board']));
     expect(new Set(t.map((x) => x.id)).size).toBe(t.length);
     for (const x of t) {
-      expect(x).toMatchObject({ kind: 'template', deleted: false, groupId: null, tags: [] });
+      expect(x).toMatchObject({ kind: 'template', deleted: false, groupId: null });
       expect(x.etag).toBe(Object.values(BUILTIN_IDS).includes(x.id as never) ? SEED_ETAG : SEED_ETAG_2);
       expect(x.blocks.length).toBeGreaterThan(2);
     }
@@ -195,7 +195,7 @@ describe('seeding', () => {
   });
 
   it('leaves existing pages alone', async () => {
-    const res = await a.savePage({ id: 'mine', title: 'Mine', groupId: null, tags: [], blocks: [], arrows: [], created: 1, updated: 1, rev: 0 });
+    const res = await a.savePage({ id: 'mine', title: 'Mine', groupId: null, blocks: [], arrows: [], created: 1, updated: 1, rev: 0 });
     expect(res.ok).toBe(true);
     await seedBuiltinTemplates(a);
     expect((await a.loadPage('mine'))?.title).toBe('Mine');
@@ -274,7 +274,7 @@ describe('managing templates', () => {
     vi.stubGlobal('document', { hidden: false, addEventListener() {}, removeEventListener() {} });
     vi.spyOn(console, 'error').mockImplementation(() => {});
     usePrefs.setState({ dailyTemplate: null });
-    useNotes.setState({ filter: { kind: 'all' }, pages: { ...asPages(), p: { id: 'p', title: 'Real', groupId: null, tags: [], blocks: [], arrows: [], created: 1, updated: 1, rev: 1 } } });
+    useNotes.setState({ filter: { kind: 'all' }, pages: { ...asPages(), p: { id: 'p', title: 'Real', groupId: null, blocks: [], arrows: [], created: 1, updated: 1, rev: 1 } } });
     history.clear(BUILTIN_IDS.todo);
   });
 

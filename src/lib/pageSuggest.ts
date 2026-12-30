@@ -2,6 +2,7 @@
 import type { Page } from '../types';
 import { fuzzyFilter } from './fuzzy';
 import { libraryPages } from './pages';
+import { aliasesOf } from './linkSyntax';
 
 /** The `[[query` just before the cursor, or null. `length` counts the `[[` too, so the whole thing can be replaced. */
 export function wikiTrigger(textBefore: string): { query: string; length: number } | null {
@@ -14,7 +15,8 @@ export function suggestPages(pages: Record<string, Page>, query: string, exceptI
   const list = libraryPages(pages)
     .filter((p) => p.id !== exceptId && p.title.trim() && !p.dailyDate)
     .sort((a, b) => b.updated - a.updated || a.id.localeCompare(b.id));
-  return fuzzyFilter(list, query, (p) => p.title).slice(0, limit);
+  // A page is also found by its other names (aliases).
+  return fuzzyFilter(list, query, (p) => [p.title, ...aliasesOf(p)].join(' ')).slice(0, limit);
 }
 
 /** What is typed for a chosen page. Square brackets in the title would end the link early, so they are left out. */

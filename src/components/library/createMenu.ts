@@ -19,10 +19,10 @@ import { useAddons } from '../../addons/store';
 import { openNewPage } from './shared';
 import { quickCaptureFlow } from './workspaceMenu';
 
-const STUDIO: { app: OfficeApp; starter: string; icon: IconName }[] = [
+const STUDIO: { app: 'doc' | 'sheet' | 'database'; starter: string; icon: IconName }[] = [
   { app: 'doc', starter: 'doc-blank', icon: 'edit' },
+  { app: 'database', starter: 'db-blank', icon: 'database' },
   { app: 'sheet', starter: 'sheet-blank', icon: 'table' },
-  { app: 'script', starter: 'script-screenplay', icon: 'book' },
 ];
 
 const makeStudio = (app: OfficeApp, starter: string) => {

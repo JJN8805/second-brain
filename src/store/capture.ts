@@ -31,7 +31,7 @@ export async function captureTo(workspace: string, text: string, options: Captur
   } else {
     const now = Date.now();
     const blocks = [captureBox([], clean, options)];
-    const page: Page = { id: (id = newId()), title: INBOX_TITLE, groupId: null, tags: [], blocks, arrows: [], created: now, updated: now, rev: 0, sheet: sheetForContent(blocks), ...(workspace ? { workspace } : {}) };
+    const page: Page = { id: (id = newId()), title: INBOX_TITLE, groupId: null, blocks, arrows: [], created: now, updated: now, rev: 0, sheet: sheetForContent(blocks), ...(workspace ? { workspace } : {}) };
     await storage.savePage(page);
   }
   await refreshFromDisk();

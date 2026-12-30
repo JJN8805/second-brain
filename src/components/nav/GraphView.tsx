@@ -12,11 +12,11 @@ import { followLink } from '../../store/boxLinks';
 import { GraphSettings } from './graph/GraphSettings';
 import { Scene3D } from './graph/Scene3D';
 
-/** A scene id (`p:abc`, `c:abc`, `tag:x`) as the page, card or tag name links use. */
+/** A scene id (`p:abc`, `c:abc`) as the page or card id links use. */
 const rawId = (id: string) => (id.startsWith('p:') || id.startsWith('c:') ? id.slice(2) : id);
 
 /**
- * The graph view, in the spirit of Obsidian's but in 3D and with the hierarchy built in: one picture of pages, cards, tags, groups and
+ * The graph view, in the spirit of Obsidian's but in 3D and with the hierarchy built in: one picture of pages, cards, groups and
  * headings. **Network** lays them out with live forces (drag a dot, tune the forces); **Hierarchy** stacks them as library → groups → pages
  * → headings. Both share the filters, search, colours, links and the list of notes beside the picture.
  */
@@ -30,18 +30,16 @@ export function GraphView() {
   }, []);
   const [query, setQuery] = useState('');
   const [groupId, setGroupId] = useState('');
-  const [tag, setTag] = useState('');
   const [depth, setDepth] = useState<0 | 1 | 2 | 3>(0);
   const [edge, setEdge] = useState<SceneEdge | null>(null);
   const search = useRef<HTMLInputElement>(null);
 
-  const tags = useMemo(() => [...new Set(Object.values(pages).flatMap((p) => p.tags))].sort(), [pages]);
   const scene = useMemo(
-    () => buildScene(pages, groups, { cards: prefs.cards, boxes: prefs.boxes, text: prefs.text, tags: prefs.tags, orphans: prefs.orphans, headings: prefs.headings, groupId: groupId || null, tag: tag || null, here, depth }),
-    [pages, groups, prefs.cards, prefs.boxes, prefs.text, prefs.tags, prefs.orphans, prefs.headings, groupId, tag, here, depth],
+    () => buildScene(pages, groups, { cards: prefs.cards, boxes: prefs.boxes, text: prefs.text, orphans: prefs.orphans, headings: prefs.headings, groupId: groupId || null, here, depth }),
+    [pages, groups, prefs.cards, prefs.boxes, prefs.text, prefs.orphans, prefs.headings, groupId, here, depth],
   );
   const labels = useMemo(() => new Map(flatten(scene.tree).map((n) => [n.id, n.label])), [scene]);
-  const count = useMemo(() => flatten(scene.tree).filter((n) => n.kind === 'page' || n.kind === 'card' || n.kind === 'tag').length, [scene]);
+  const count = useMemo(() => flatten(scene.tree).filter((n) => n.kind === 'page' || n.kind === 'card').length, [scene]);
 
   useEffect(() => {
     search.current?.focus();
@@ -78,25 +76,24 @@ export function GraphView() {
             <button aria-pressed={tree} className={tree ? 'on' : ''} onClick={() => setGraphPrefs({ layout: 'tree' })}>Hierarchy</button>
           </div>
           <div className="graph-tools">
-            <input ref={search} className="field" type="search" placeholder="Find a page, group, card or tag" aria-label="Find in the graph" value={query} onChange={(e) => setQuery(e.target.value)} />
+            <input ref={search} className="field" type="search" placeholder="Find a page, group or card" aria-label="Find in the graph" value={query} onChange={(e) => setQuery(e.target.value)} />
           </div>
           <button className="btn small" aria-pressed={prefs.panelOpen} onClick={() => setGraphPrefs({ panelOpen: !prefs.panelOpen })}>{prefs.panelOpen ? 'Hide settings' : 'Settings'}</button>
           <button className="btn small" onClick={closeNav}>Close</button>
         </header>
         <div className={`graph-body${prefs.panelOpen ? '' : ' no-panel'}`}>
-          {prefs.panelOpen && <GraphSettings prefs={prefs} groups={groups} tags={tags} groupId={groupId} setGroupId={setGroupId} tag={tag} setTag={setTag} hasHere={!!here} depth={depth} setDepth={setDepth} />}
+          {prefs.panelOpen && <GraphSettings prefs={prefs} groups={groups} groupId={groupId} setGroupId={setGroupId} hasHere={!!here} depth={depth} setDepth={setDepth} />}
           <div className="graph-main">
             {count === 0 ? (
               <p className="graph-empty">Nothing to show with these filters.</p>
             ) : scene.edges.length === 0 ? (
-              <p className="graph-empty">No links yet. Use a box’s link button (or {COARSE ? 'long-press' : 'right-click'} → Links…), or type <code>[[Page title]]</code> in a note. Tags can be shown as dots too.</p>
+              <p className="graph-empty">No links yet. Use a box’s link button (or {COARSE ? 'long-press' : 'right-click'} → Links…), or type <code>[[Page title]]</code> in a note.</p>
             ) : null}
             <Scene3D tree={scene.tree} edges={scene.edges} groups={groups} prefs={prefs} here={here} query={query} onOpen={open} onEdge={setEdge} selectedEdge={edge} />
             {edge && (
               <div className="graph-edge-info" role="status">
                 <strong>{title(edge.from)}</strong> → <strong>{title(edge.to)}</strong>
                 {edge.kind === 'text' && !edge.via?.length && <span> — written as [[{title(edge.to)}]] in text</span>}
-                {edge.kind === 'tag' && <span> — uses this tag</span>}
                 <ul>
                   {sources(edge).map((s, i) => (
                     <li key={i}>
@@ -109,7 +106,7 @@ export function GraphView() {
                 <button className="btn small" onClick={() => setEdge(null)}>Close</button>
               </div>
             )}
-            <p className="graph-key">{count} notes · ● page ■ group or library ▢ card ◆ tag · solid line = box link, dashed = [[text]] link, grey = belongs to</p>
+            <p className="graph-key">{count} notes · ● page ■ group or library ▢ card · solid line = box link, dashed = [[text]] link, grey = belongs to</p>
           </div>
         </div>
       </div>

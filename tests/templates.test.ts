@@ -14,13 +14,12 @@ import { duplicatePage, useNotes } from '../src/store/notes';
 import type { Block, Page } from '../src/types';
 
 const text = (id: string, extra: Partial<Block> = {}) => ({ id, type: 'note', style: 'text', x: 0, y: 0, w: 200, h: 40, z: 1, html: '<p>zebra</p>', ...extra }) as Block;
-const page = (extra: Partial<Page> = {}): Page => ({ id: 'p', title: 'Page', groupId: null, tags: [], blocks: [], arrows: [], created: 1, updated: 1, rev: 0, ...extra });
+const page = (extra: Partial<Page> = {}): Page => ({ id: 'p', title: 'Page', groupId: null, blocks: [], arrows: [], created: 1, updated: 1, rev: 0, ...extra });
 const rich = (): Page =>
   page({
     id: 'src',
     title: 'Weekly',
     groupId: 'g',
-    tags: ['work'],
     dailyDate: '2026-10-19',
     color: 'blue',
     drawing: { scene: '{"elements":[]}', preview: '<svg/>', x: 0, y: 0, w: 10, h: 10 },
@@ -84,9 +83,9 @@ describe('copying a page', () => {
     expect(copy.drawing).toEqual(src.drawing);
   });
 
-  it('makes a template without the page’s group, tags or date', () => {
+  it('makes a template without the page’s group or date', () => {
     const t = templateFrom(rich(), 'Weekly review', 5);
-    expect(t).toMatchObject({ kind: 'template', title: 'Weekly review', groupId: null, tags: [], dailyDate: null, color: 'blue', created: 5, rev: 0 });
+    expect(t).toMatchObject({ kind: 'template', title: 'Weekly review', groupId: null, dailyDate: null, color: 'blue', created: 5, rev: 0 });
     expect(t.id).not.toBe('src');
     expect(t.blocks).toHaveLength(4);
   });
@@ -203,14 +202,14 @@ describe('template storage', () => {
     const [rec] = (await laptop.sync.getRecords('page', ['d'])) as PageRecord[];
     expect(rec.dailyDate ?? null).toBeNull();
 
-    const old = { id: 'old', etag: 'e1', deleted: false, title: 'Old', groupId: null, tags: [], blocks: [], arrows: [], created: 1, updated: 1 };
+    const old = { id: 'old', etag: 'e1', deleted: false, title: 'Old', groupId: null, blocks: [], arrows: [], created: 1, updated: 1 };
     await laptop.sync.applyRemoteIf('page', old as PageRecord, null);
     expect(await laptop.loadPage('old')).toMatchObject({ kind: 'page', dailyDate: null });
   });
 });
 
 describe('cloneContent', () => {
-  it('copies only the contents, never the page’s own id, title, group, tags or date', () => {
+  it('copies only the contents, never the page’s own id, title, group or date', () => {
     const copy = cloneContent(rich()) as Record<string, unknown>;
     expect(Object.keys(copy).sort()).toEqual(['arrows', 'blocks', 'drawing']);
   });

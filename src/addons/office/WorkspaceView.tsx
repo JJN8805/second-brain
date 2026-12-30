@@ -1,9 +1,10 @@
 import { useMemo } from 'react';
-import { OFFICE_LABEL, pageApp, type OfficeApp } from '../../lib/office/app';
+import { OFFICE_LABEL, featureOfApp, pageApp, type OfficeApp } from '../../lib/office/app';
 import { startersFor } from '../../lib/office/starters';
 import { listedPages } from '../../lib/pages';
 import { navigate } from '../../lib/route';
 import { createOfficePage } from '../../store/office';
+import { chooseNotionExport } from '../../store/notionImport';
 import { openFileAsPage } from '../../components/office/openFile';
 import { useNotes } from '../../store/notes';
 import { isFeatureOn } from '../../lib/features';
@@ -16,13 +17,13 @@ const listOf = (items: string[]) => {
   return text.charAt(0).toUpperCase() + text.slice(1);
 };
 
-const APPS: { app: OfficeApp; icon: IconName; about: string }[] = [
-  { app: 'doc', icon: 'edit', about: 'Write on a sheet of paper, with headings, lists and a word count.' },
+const APPS: { app: 'doc' | 'sheet' | 'database'; icon: IconName; about: string }[] = [
+  { app: 'doc', icon: 'edit', about: 'Pages to write on, like Notion: headings, lists, to-dos, callouts and toggles with a / menu. For scripts, stories, notes and documents.' },
+  { app: 'database', icon: 'database', about: 'Tables whose rows are pages: properties, filters, relations, and table, board, list, calendar and gallery views.' },
   { app: 'sheet', icon: 'table', about: 'Rows, columns, formulas, number formats, sorting and CSV.' },
-  { app: 'script', icon: 'book', about: 'Screenplays, plays and stories, written like a Word document: headings for scenes, bold names, plain paragraphs.' },
 ];
 
-/** The Studio screen (the Workspace add-on): start a document, spreadsheet or script from a blank page or a ready-made starter, and reopen what you made. */
+/** The Studio screen (the Workspace add-on): start a script or spreadsheet from a blank page or a ready-made starter, and reopen what you made. */
 export function WorkspaceView() {
   const pages = useNotes((s) => s.pages);
   const disabled = useFeatures((s) => s.disabled);
@@ -31,7 +32,8 @@ export function WorkspaceView() {
     () =>
       listedPages(pages)
         .map((p) => ({ p, app: pageApp(p) }))
-        .filter((x): x is { p: (typeof x)['p']; app: OfficeApp } => !!x.app && isFeatureOn(disabled, x.app))
+        .map((x) => (x.app === 'script' ? { ...x, app: 'doc' as OfficeApp } : x))
+        .filter((x): x is { p: (typeof x)['p']; app: OfficeApp } => !!x.app && isFeatureOn(disabled, featureOfApp(x.app)))
         .sort((a, b) => b.p.updated - a.p.updated),
     [pages, disabled],
   );
@@ -60,6 +62,9 @@ export function WorkspaceView() {
                 </button>
               ))}
             </div>
+            {app === 'doc' && (
+              <button className="btn small office-open" onClick={chooseNotionExport}>Import a Notion export (.zip)…</button>
+            )}
             {(app === 'doc' || app === 'sheet') && (
               <button className="btn small office-open" onClick={() => openFileAsPage(app)}>
                 {app === 'doc' ? 'Open a Word file…' : 'Open an Excel or CSV file…'}

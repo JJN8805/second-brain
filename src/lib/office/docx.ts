@@ -87,6 +87,14 @@ export function htmlToParas(html: string): Para[] {
       close();
       quote += closing ? -1 : 1;
       quote = Math.max(0, quote);
+    } else if (tag === 'div' || tag === 'tr' || tag === 'table') {
+      close(); // a block of a script page (columns, callout, bookmark, a table row) starts and ends its own paragraph
+    } else if (tag === 'td' || tag === 'th') {
+      if (!closing) {
+        const here = cur as Para | null;
+        if (!here) open('Normal');
+        else if (here.runs.length) here.runs.push({ text: ' | ' });
+      }
     } else if (tag === 'br') {
       if (!cur) open('Normal');
       cur!.runs.push({ text: '', br: true });

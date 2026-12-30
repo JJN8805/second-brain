@@ -129,7 +129,7 @@ import { todayEverywhere } from '../src/lib/todayAll';
 import { findEverywhere } from '../src/lib/findAll';
 import type { Page } from '../src/types';
 
-const pg = (id: string, extra: Partial<Page> = {}): Page => ({ id, title: id, groupId: null, tags: [], blocks: [], arrows: [], created: 1, updated: 1, rev: 0, ...extra });
+const pg = (id: string, extra: Partial<Page> = {}): Page => ({ id, title: id, groupId: null, blocks: [], arrows: [], created: 1, updated: 1, rev: 0, ...extra });
 const note = (html: string) => ({ id: 'n' + html.length, type: 'note' as const, style: 'text' as const, x: 0, y: 0, w: 1, h: 1, z: 1, html });
 const list = (id: string, items: [string, boolean][]) => ({ id, type: 'checklist' as const, x: 0, y: 0, w: 1, h: 1, z: 1, items: items.map(([text, done], i) => ({ id: `${id}${i}`, text, done })) });
 

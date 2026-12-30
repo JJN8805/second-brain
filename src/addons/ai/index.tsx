@@ -10,8 +10,10 @@ import { openInlineAi } from './inline';
 import { currentRoute } from '../../lib/route';
 import { openAddonPanel } from '../store';
 import { startRag } from './rag/runtime';
+import { startAutofill } from './autofill';
 
 void loadAiSettings();
+startAutofill(); // lets a database's AI autofill property ask the local model
 startRag(); // keeps the notes index (for searching by meaning) up to date while this add-on is on
 
 const addon: AddOnModule = {

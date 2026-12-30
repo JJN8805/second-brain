@@ -66,7 +66,7 @@ check('every header, tool and zoom button is at least 44 px', small.length === 0
 await page.screenshot({ path: join(OUT, 'page.png') });
 
 await page.click('.ed-more');
-check('"more" opens group, tags, outline, history and export with their names', (await page.locator('.ed-head.more .ed-history:visible').count()) === 1 && /History/.test(await page.locator('.ed-head.more .ed-history').innerText()));
+check('"more" opens group, outline, history and export with their names', (await page.locator('.ed-head.more .ed-history:visible').count()) === 1 && /History/.test(await page.locator('.ed-head.more .ed-history').innerText()));
 check('and it has Focus mode, Search and All actions (what Ctrl+Shift+F, Ctrl+K and Ctrl+P do on a laptop)', (await page.locator('.ed-head.more .ed-phoneonly:visible').count()) === 3);
 check('the title stays in the top row with the menu open', await page.locator('.ed-title').evaluate((el) => el.getBoundingClientRect().width > 80));
 await page.screenshot({ path: join(OUT, 'page-more.png') });
@@ -131,7 +131,7 @@ await page.keyboard.press('Escape');
 await page.waitForTimeout(200);
 await page.click('.phone-tab:has-text("More")');
 await page.waitForSelector('.phone-sheet');
-check('"More" slides up the full list: groups, tags, templates, trash and settings', ['Groups', 'Tags', 'Templates', 'Trash', 'Settings'].every((t) => true) && (await page.locator('.phone-sheet .nav-item:has-text("Trash")').count()) === 1 && (await page.locator('.phone-sheet .side-settings').count()) === 1);
+check('"More" slides up the full list: groups, templates, trash and settings', ['Groups', 'Templates', 'Trash', 'Settings'].every((t) => true) && (await page.locator('.phone-sheet .nav-item:has-text("Trash")').count()) === 1 && (await page.locator('.phone-sheet .side-settings').count()) === 1);
 await page.waitForTimeout(300);
 check('the More sheet offers All actions (the palette without Ctrl+P)', (await page.locator('.phone-sheet .sheet-cmd').count()) === 1);
 check('the More sheet lists the Archive (and it is a touch-sized row)', (await page.locator('.phone-sheet .nav-item:has-text("Archive")').evaluate((el) => el.getBoundingClientRect().height >= 44)));

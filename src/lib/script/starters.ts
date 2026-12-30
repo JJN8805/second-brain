@@ -1,4 +1,4 @@
-/** The ways to start a script (pure). A script is written as an ordinary Word-style document, so a starter is just text with headings, bold names and paragraphs. */
+/** The ways to start a script (pure). A script is one Notion-style page to write on, so a starter is just text with headings, bold names and paragraphs. */
 export interface ScriptStarter {
   id: string;
   title: string;
@@ -11,7 +11,7 @@ export interface ScriptStarter {
 export const SCRIPT_STARTERS: ScriptStarter[] = [
   {
     id: 'script-screenplay',
-    title: 'Blank script',
+    title: 'Screenplay',
     description: 'A title and a first scene to write over.',
     pageTitle: 'Untitled script',
     html: '<h1>Untitled script</h1><p><em>Written by …</em></p><h2>Scene 1 — Where and when</h2><p>Say what we see and hear.</p><p><strong>NAME</strong></p><p>What they say.</p>',

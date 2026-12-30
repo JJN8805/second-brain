@@ -1,3 +1,5 @@
+import { databaseOf, rowOf } from './office/database';
+import { isNested } from './office/subpages';
 import type { Block, Page, PageKind } from '../types';
 import { attendanceLink } from './attendance';
 import { deepClone, newId } from './util';
@@ -6,7 +8,7 @@ export const kindOf = (p: { kind?: PageKind | string | null }): PageKind => (p.k
 export const isTemplate = (p: { kind?: PageKind | string | null }) => kindOf(p) === 'template';
 export const isCard = (p: { kind?: PageKind | string | null }) => kindOf(p) === 'card';
 
-/** Put away with Archive: kept, but out of the library, search, tag lists and counts. */
+/** Put away with Archive: kept, but out of the library, search and counts. */
 export const isArchived = (p: { archived?: boolean }) => p.archived === true;
 
 /**
@@ -15,7 +17,7 @@ export const isArchived = (p: { archived?: boolean }) => p.archived === true;
  */
 export const canArchive = (p: Page): boolean => (kindOf(p) === 'page' || kindOf(p) === 'card') && !cleanDate(p.dailyDate) && !attendanceLink(p);
 
-/** The pages that belong in the library, search, tag lists and counts: everything except templates, cards and archived pages. */
+/** The pages that belong in the library, search and counts: everything except templates, cards and archived pages. */
 export const libraryPages = (pages: Record<string, Page>): Page[] => Object.values(pages).filter((p) => kindOf(p) === 'page' && !isArchived(p));
 
 /** The archive: archived pages and cards, the most recently archived-or-edited first. */
@@ -25,11 +27,11 @@ export const archivedPages = (pages: Record<string, Page>): Page[] =>
     .sort((a, b) => b.updated - a.updated);
 
 /**
- * The pages the library lists (All pages, counts, groups, tags): the library pages without the journal's daily pages, which live in
+ * The pages the library lists (All pages, counts, groups): the library pages without the journal's daily pages, which live in
  * the Journal. Search, the quick switcher, links and the Chat page picker still use `libraryPages`, so a day can be found anywhere.
  */
 export const listedPages = (pages: Record<string, Page>): Page[] =>
-  libraryPages(pages).filter((p) => !cleanDate(p.dailyDate) && !attendanceLink(p));
+  libraryPages(pages).filter((p) => !cleanDate(p.dailyDate) && !attendanceLink(p) && !isRowOfPresentDatabase(p, pages) && !isNested(p, pages));
 
 /** The attendance pages (made from tracked checklists), by title. They are read from the Journal's Attendance button, not listed in All pages. */
 export const attendancePagesOf = (pages: Record<string, Page>): Page[] =>
@@ -59,7 +61,7 @@ type Content = Pick<Page, 'blocks' | 'arrows' | 'drawing'>;
  * and frame membership and arrow ends are pointed at the new ids. Pictures are shared, since a stored picture never changes.
  */
 export function cloneContent(src: Content): Content {
-  // Only the contents are copied, never the page's own id, title, group or tags.
+  // Only the contents are copied, never the page's own id, title or group.
   const c = deepClone({ blocks: src.blocks, arrows: src.arrows, drawing: src.drawing ?? null });
   const idMap = new Map(c.blocks.map((b: Block) => [b.id, newId()]));
   c.blocks.forEach((b: Block) => {
@@ -77,7 +79,7 @@ export function cloneContent(src: Content): Content {
   return c;
 }
 
-/** A new template made from a page: its layout and contents, but not its group, tags or date. */
+/** A new template made from a page: its layout and contents, but not its group or date. */
 export function templateFrom(src: Page, name: string, now = Date.now()): Page {
   return {
     ...cloneContent(src),
@@ -85,7 +87,6 @@ export function templateFrom(src: Page, name: string, now = Date.now()): Page {
     kind: 'template',
     title: name,
     groupId: null,
-    tags: [],
     dailyDate: null,
     color: src.color ?? null,
     sheet: src.sheet ?? null,
@@ -107,3 +108,9 @@ export function resolveDailyTemplate(pages: Record<string, Page>, setting: strin
   const pick = (id: string | null) => (id && pages[id] && isTemplate(pages[id]) ? pages[id] : null);
   return pick(setting) ?? pick(builtinId);
 }
+
+/** A row of a database that is here is shown in that database, not in the library's lists (a row whose database is gone is listed so it is never lost). */
+export const isRowOfPresentDatabase = (p: Page, pages: Record<string, Page>): boolean => {
+  const m = rowOf(p);
+  return !!m && !!pages[m.db] && !!databaseOf(pages[m.db]);
+};

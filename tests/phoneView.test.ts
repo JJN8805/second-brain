@@ -20,13 +20,13 @@ describe('where a page starts on a phone', () => {
 
 describe('phone tabs', () => {
   it('puts each library screen under a tab', () => {
-    for (const k of ['all', 'group', 'groups', 'ungrouped', 'tag', 'tags']) expect(tabOf(k)).toBe('pages');
+    for (const k of ['all', 'group', 'groups', 'ungrouped']) expect(tabOf(k)).toBe('pages');
     expect(tabOf('journal')).toBe('journal');
     expect(tabOf('cards')).toBe('cards');
     for (const k of ['templates', 'trash', 'addon', 'whatever']) expect(tabOf(k)).toBe('more');
   });
   it('floats "new page" only over lists of pages', () => {
     expect(showsNewPage('all')).toBe(true);
-    for (const k of ['trash', 'cards', 'journal', 'groups', 'tags', 'templates']) expect(showsNewPage(k)).toBe(false);
+    for (const k of ['trash', 'cards', 'journal', 'groups', 'templates']) expect(showsNewPage(k)).toBe(false);
   });
 });

@@ -41,19 +41,22 @@ export default defineConfig(({ command }) => ({
     // (A late discovery re-bundles with a new hash, and every file the window already loaded answers 504.)
     noDiscovery: true,
     include: [
+      'katex',
+      'mermaid',
       '@tauri-apps/api/core',
       '@tauri-apps/api/event',
       '@tauri-apps/api/path',
       '@tauri-apps/api/window',
       '@tauri-apps/plugin-autostart',
       '@tauri-apps/plugin-notification',
+      '@tauri-apps/plugin-deep-link',
       '@tauri-apps/plugin-dialog',
       '@tauri-apps/plugin-fs',
       '@tauri-apps/plugin-sql',
       'html-to-image',
       // Everything the app imports at run time, so none of it is found late (which re-bundles and breaks the open window).
       'idb', 'dompurify', 'fflate', 'immer', 'turndown', 'zustand', 'zustand/middleware/immer', 'qrcode-generator', 'react', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'react-dom', 'react-dom/client',
-      '@tiptap/react', '@tiptap/starter-kit', '@tiptap/extensions', '@tiptap/extension-list',
+      '@tiptap/react', '@tiptap/pm/state', '@tiptap/pm/view', '@tiptap/pm/model', '@tiptap/extension-table', '@tiptap/starter-kit', '@tiptap/extensions', '@tiptap/extension-list',
       'pdfjs-dist/legacy/build/pdf.mjs', '@excalidraw/excalidraw',
     ],
   },

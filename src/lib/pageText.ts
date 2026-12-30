@@ -47,3 +47,7 @@ export function extractLinks(text: string): string[] {
   }
   return out;
 }
+
+/** All of a page's words in reading order: its title, then each box's text. (For comparing versions.) */
+export const pageText = (p: { title: string; blocks: readonly Block[] }): string =>
+  [p.title, ...[...p.blocks].sort((a, b) => a.y - b.y || a.x - b.x).map(blockPlainText)].filter(Boolean).join('\n');

@@ -48,7 +48,7 @@ describe('the remembered "handled up to here" moment', () => {
 describe('the reminders of every page, for a phone or a computer', () => {
   const list = (id: string, items: [string, string, boolean, unknown?][], extra: object = {}): Block =>
     ({ id, type: 'checklist', x: 0, y: 0, w: 200, h: 50, z: 1, items: items.map(([i, text, done, remind]) => ({ id: i, text, done, ...(remind ? { remind } : {}) })), ...extra }) as Block;
-  const page = (id: string, title: string, blocks: Block[], extra: Partial<Page> = {}): Page => ({ id, title, groupId: null, tags: [], blocks, arrows: [], created: 1, updated: 1, rev: 1, sheet: null, ...extra });
+  const page = (id: string, title: string, blocks: Block[], extra: Partial<Page> = {}): Page => ({ id, title, groupId: null, blocks, arrows: [], created: 1, updated: 1, rev: 1, sheet: null, ...extra });
   const pages = [
     page('p1', 'Habits', [list('c1', [['a', 'Water', false, { time: '09:00', date: '2026-12-06' }], ['b', 'Walk', true, { time: '09:00', date: '2026-12-06' }]])]),
     page('p2', 'Weekly', [list('c2', [['d', 'Plan', false, { time: '08:00' }]], { repeat: startRepeat('days', 1, '05:00', new Date(2026, 11, 1)) })], { workspace: 'w1' }),

@@ -35,7 +35,7 @@ async function device(name: string) {
 }
 const send = <T,>(req: SyncRequest): Promise<T> => handleRequest(laptop.sync, JSON.parse(JSON.stringify(req))).then((r) => JSON.parse(JSON.stringify(r)) as T);
 const sync = () => syncWithLaptop(phone.sync, send);
-const page = (id: string, extra: Partial<Page> = {}): Page => ({ id, title: id, groupId: null, tags: [], blocks: [], arrows: [], created: 1, updated: 1, rev: 0, ...extra });
+const page = (id: string, extra: Partial<Page> = {}): Page => ({ id, title: id, groupId: null, blocks: [], arrows: [], created: 1, updated: 1, rev: 0, ...extra });
 async function save(s: NotesStorage, p: Page): Promise<Page> {
   const cur = await s.loadPage(p.id);
   const res = await s.savePage({ ...p, rev: cur?.rev ?? p.rev });

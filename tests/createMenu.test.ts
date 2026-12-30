@@ -17,12 +17,12 @@ beforeEach(() => {
 
 describe('the New menu', () => {
   it('offers everything that can be made, with the three Studio kinds grouped under a heading', () => {
-    expect(labels()).toEqual(['Quick note', 'Page', 'Card', 'Reminder', 'Today in the journal', 'Document', 'Spreadsheet', 'Script', 'More starters…', 'Group']);
+    expect(labels()).toEqual(['Quick note', 'Page', 'Card', 'Reminder', 'Today in the journal', 'Script', 'Database', 'Spreadsheet', 'More starters…', 'Group']);
     expect(createItems().some((i) => 'heading' in i && i.heading === 'Write or build')).toBe(true);
   });
   it('leaves out what is switched off, and Studio when the add-on is off', () => {
-    useFeatures.setState({ disabled: ['cards', 'script', 'journal', 'reminders'] } as never);
-    expect(labels()).toEqual(['Quick note', 'Page', 'Document', 'Spreadsheet', 'More starters…', 'Group']);
+    useFeatures.setState({ disabled: ['cards', 'sheet', 'journal', 'reminders'] } as never);
+    expect(labels()).toEqual(['Quick note', 'Page', 'Script', 'Database', 'More starters…', 'Group']);
     useAddons.setState({ enabled: [] } as never);
     expect(labels()).toEqual(['Quick note', 'Page', 'Group']);
     expect(createItems().some((i) => 'heading' in i)).toBe(false);

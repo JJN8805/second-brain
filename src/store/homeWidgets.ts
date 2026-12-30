@@ -197,8 +197,9 @@ export async function addBoxWidget(pageId: string, blockId: string, kind: 'list'
   const now = (await pinnedBoxes()).filter((x) => x !== ref);
   if (kind === 'note') await storage.setSetting(BOXES_KEY, JSON.stringify([...now, ref].slice(-30)));
   await queued(publish);
-  const byHand = () =>
+  const byHand = (): void => {
     toast(`If no widget appeared, long-press your home screen, choose Widgets, then Second Brain, and add the ${kind === 'list' ? '“To-do list”' : '“Page”'} widget: it will show this box (it is ready for 10 minutes).`, undefined, 12000);
+  };
   try {
     const { asked } = await call<{ asked: boolean }>('pin', { kind, choice: ref });
     if (!asked) return byHand();

@@ -3,7 +3,7 @@ import { cardsAt, cardsInPageGroups, childrenOf, cleanDescription, depthOf, MAX_
 import type { Group, Page } from '../src/types';
 
 const f = (id: string, name: string, parentId: string | null = null, color: Group['color'] = 'teal'): Group => ({ id, name, color, parentId, scope: 'cards' });
-const card = (id: string, groupId: string | null = null): Page => ({ id, title: id, kind: 'card', groupId, tags: [], blocks: [], arrows: [], created: 1, updated: 1, rev: 1 });
+const card = (id: string, groupId: string | null = null): Page => ({ id, title: id, kind: 'card', groupId, blocks: [], arrows: [], created: 1, updated: 1, rev: 1 });
 
 // Plants
 //   Indoor

@@ -172,10 +172,6 @@ check('dots take their group’s colour, and not when that is off', coloured !==
 await page.check('.graph-panel >> text=Colour by group');
 
 /* ---- filters ---- */
-await page.check('.graph-panel >> text=Tags');
-await page.waitForTimeout(500);
-check('Tags adds the tags as dots, joined to what uses them', ['#x', '#y'].every((t) => labels().then((l) => l.includes(t))) && (await screen()).edges.filter((e) => e.kind === 'tag').length === 5, String((await screen()).edges.length));
-await page.uncheck('.graph-panel >> text=Tags');
 await page.uncheck('.graph-panel >> text=Orphans');
 await page.waitForTimeout(400);
 check('Orphans off removes pages nothing is joined to (and groups left empty)', !(await labels()).includes('Orphan one') && !(await labels()).includes('Loose page') && (await labels()).includes('Alpha'), (await labels()).join(','));
@@ -185,11 +181,6 @@ await page.waitForTimeout(400);
 let l = await labels();
 check('choosing a group keeps its pages only', l.includes('Delta') && l.includes('Epsilon') && !l.includes('Alpha') && !l.includes('Beta'), l.join(','));
 await page.selectOption('select[aria-label="Only this group"]', '');
-await page.selectOption('select[aria-label="Only this tag"]', 'x');
-await page.waitForTimeout(400);
-l = await labels();
-check('choosing a tag keeps what carries it', l.includes('Alpha') && l.includes('Beta') && !l.includes('Gamma'), l.join(','));
-await page.selectOption('select[aria-label="Only this tag"]', '');
 await page.uncheck('.graph-panel >> text=Cards');
 await page.waitForTimeout(300);
 check('Cards off removes the cards', !(await labels()).includes('A card'));
@@ -207,7 +198,7 @@ await page.uncheck('.graph-panel >> text=Headings under pages');
 await page.uncheck('.graph-panel >> text=Library and groups');
 await page.waitForTimeout(500);
 sc = await screen();
-check('with "Library and groups" off only pages, cards and tags remain, and no grey lines', sc.hierarchyLines === 0 && sc.nodes.every((n) => ['page', 'card', 'tag'].includes(n.kind)) && sc.nodes.length === 9, `${sc.nodes.length}`);
+check('with "Library and groups" off only pages and cards remain, and no grey lines', sc.hierarchyLines === 0 && sc.nodes.every((n) => ['page', 'card'].includes(n.kind)) && sc.nodes.length === 9, `${sc.nodes.length}`);
 await page.check('.graph-panel >> text=Library and groups');
 await page.waitForTimeout(500);
 

@@ -4,7 +4,8 @@ import { closeNav, useNav } from '../../store/nav';
 import { createPage, getStorage, useNotes } from '../../store/notes';
 import type { Page } from '../../types';
 import { captureTo } from '../../store/capture';
-import { actionMatches, quickSearch } from '../../lib/quickSearch';
+import { actionMatches, filterPages, groupPathOf, hasQuickFilter, quickSearch, splitFilters } from '../../lib/quickSearch';
+import { kindOfPage } from '../../lib/queryRun';
 import { fuzzyFilter } from '../../lib/fuzzy';
 import { libraryPages } from '../../lib/pages';
 import { listWorkspaces, recentStubs, searchStubs } from '../../lib/workspaces';
@@ -16,6 +17,8 @@ import { navigate } from '../../lib/route';
 import { buildCommands } from './commands';
 import { askHandler, useAddons } from '../../addons/store';
 import { Icon, type IconName } from '../ui/Icon';
+import { takePaletteSeed } from '../../store/paletteUi';
+import { loadSaved, saveSearch, useSaved } from '../../store/savedSearches';
 
 interface Row {
   key: string;
@@ -28,6 +31,8 @@ interface Row {
   /** Rows with the same heading are listed under it. */
   group?: string;
   run: () => void;
+  /** Puts these words in the box instead of closing it (a saved search). */
+  fill?: string;
 }
 
 /** The things people most often come to the search box to do, offered before anything is typed. */
@@ -42,7 +47,10 @@ export function Palette() {
 function PaletteBody({ mode }: { mode: 'commands' | 'switcher' }) {
   const pages = useNotes((s) => s.pages);
   const stars = useFavorites((s) => s.ids);
-  const [query, setQuery] = useState('');
+  const groups = useNotes((s) => s.groups);
+  const saved = useSaved((s) => s.items);
+  useEffect(() => void loadSaved(), []);
+  const [query, setQuery] = useState(() => takePaletteSeed());
   const [sel, setSel] = useState(0);
   const listRef = useRef<HTMLUListElement>(null);
   const prevFocus = useRef<Element | null>(document.activeElement);
@@ -75,21 +83,22 @@ function PaletteBody({ mode }: { mode: 'commands' | 'switcher' }) {
       const all = buildCommands().map((c) => ({ key: c.id, label: c.title, keys: c.keys, icon: c.icon, run: c.run }));
       return fuzzyFilter(all, query, (r) => r.label);
     }
-    const q = query.trim();
-    const open = libraryPages(pages);
+    const { text: q, filter } = splitFilters(query);
+    const filtered = hasQuickFilter(filter);
+    const open = filterPages(libraryPages(pages), filter, kindOfPage, (p) => groupPathOf(p, groups));
     const pageRow = (p: (typeof open)[number], sub?: string): Row => ({
       key: p.id,
       label: `${p.icon ? p.icon + ' ' : ''}${p.title || 'Untitled'}`,
-      hint: stars.includes(p.id) ? 'Favorite' : p.dailyDate ? 'Journal' : p.tags.map((t) => '#' + t).join(' '),
+      hint: stars.includes(p.id) ? 'Favorite' : p.dailyDate ? 'Journal' : '',
       icon: stars.includes(p.id) ? 'star' : 'pages',
       sub,
-      group: q ? 'Pages' : 'Recent pages',
+      group: q || filtered ? 'Pages' : 'Recent pages',
       run: () => navigate({ name: 'page', id: p.id }),
     });
     // With nothing typed, starred pages come first and then the latest edited (Notion's and Linear's switchers do the same).
     const found: Row[] = q
       ? quickSearch(open, q).map((h) => pageRow(h.page, h.snippet ?? undefined))
-      : [...open].sort((a, b) => Number(stars.includes(b.id)) - Number(stars.includes(a.id)) || b.updated - a.updated).slice(0, 8).map((p) => pageRow(p));
+      : [...open].sort((a, b) => Number(stars.includes(b.id)) - Number(stars.includes(a.id)) || b.updated - a.updated).slice(0, filtered ? 30 : 8).map((p) => pageRow(p));
     // Pages of the other workspaces, by title (or, with nothing typed, the ones edited last); opening one switches to its workspace.
     const st = useNotes.getState();
     const names = listWorkspaces(st.workspaces, st.mainName);
@@ -105,6 +114,9 @@ function PaletteBody({ mode }: { mode: 'commands' | 'switcher' }) {
     // The same box does things: the common ones before typing, then any action whose name matches, then making something from the words.
     const commands = buildCommands().filter((c) => c.id !== 'switcher');
     const action = (c: (typeof commands)[number]): Row => ({ key: 'cmd-' + c.id, label: c.title, keys: c.keys, icon: c.icon, group: 'Actions', run: c.run });
+    // Searches kept by name come first when nothing is typed; a search that uses operators can be kept.
+    if (!query.trim()) found.unshift(...saved.map((x): Row => ({ key: 'saved-' + x.id, label: x.name, sub: x.q, icon: 'search', group: 'Saved searches', run: () => {}, fill: x.q })));
+    if (filtered || /["/]/.test(query)) found.push({ key: 'save-search', label: `Save this search…`, icon: 'plus', group: 'Make something', run: () => void saveSearch(query.trim()) });
     if (!q) found.push(...COMMON.flatMap((id) => commands.filter((c) => c.id === id)).map(action));
     else {
       found.push(...commands.filter((c) => actionMatches(c.title, q)).slice(0, 5).map(action));
@@ -117,7 +129,7 @@ function PaletteBody({ mode }: { mode: 'commands' | 'switcher' }) {
     const ask = askHandler();
     if (ask && q) found.push({ key: 'ask-ai', label: `Ask AI: “${q}”`, icon: 'sparkle', group: 'Make something', run: () => ask(q) });
     return found;
-  }, [mode, pages, query, loaded, stars, elsewhere, away]);
+  }, [mode, pages, groups, saved, query, loaded, stars, elsewhere, away]);
 
   useEffect(() => setSel(0), [query, mode]);
   useEffect(() => {
@@ -130,6 +142,7 @@ function PaletteBody({ mode }: { mode: 'commands' | 'switcher' }) {
   }
   function choose(r: Row | undefined) {
     if (!r) return;
+    if (r.fill !== undefined) return setQuery(r.fill);
     closeNav();
     r.run();
   }

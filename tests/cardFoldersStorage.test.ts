@@ -37,7 +37,7 @@ async function device(name: string) {
 const send = <T,>(req: SyncRequest): Promise<T> => handleRequest(laptop.sync, JSON.parse(JSON.stringify(req))).then((r) => JSON.parse(JSON.stringify(r)) as T);
 const sync = () => syncWithLaptop(phone.sync, send);
 
-const page = (id: string, extra: Partial<Page> = {}): Page => ({ id, title: id, groupId: null, tags: [], blocks: [], arrows: [], created: 1, updated: 1, rev: 0, ...extra });
+const page = (id: string, extra: Partial<Page> = {}): Page => ({ id, title: id, groupId: null, blocks: [], arrows: [], created: 1, updated: 1, rev: 0, ...extra });
 const pageGroup: Group = { id: 'g1', name: 'Work', color: 'teal', parentId: null };
 const folder: Group = { id: 'f1', name: 'Plants', color: 'moss', parentId: null, scope: 'cards' };
 const section: Group = { id: 'f2', name: 'Indoor', color: 'moss', parentId: 'f1', scope: 'cards' };

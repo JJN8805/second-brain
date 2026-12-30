@@ -13,10 +13,10 @@ import { deleteBlocks, undo, useNotes } from '../src/store/notes';
 import type { Block, CardBlock, Page } from '../src/types';
 
 const card = (id: string, title: string, html = ''): Page => ({
-  id, title, groupId: null, tags: [], arrows: [], created: 1, updated: 1, rev: 1, kind: 'card',
+  id, title, groupId: null, arrows: [], created: 1, updated: 1, rev: 1, kind: 'card',
   blocks: newCardBlocks().map((b) => ((b.type === 'note' && b.style === 'text') ? { ...b, html } : b)),
 });
-const page = (id: string, blocks: Block[] = []): Page => ({ id, title: 'My page', groupId: null, tags: [], blocks, arrows: [], created: 1, updated: 1, rev: 1 });
+const page = (id: string, blocks: Block[] = []): Page => ({ id, title: 'My page', groupId: null, blocks, arrows: [], created: 1, updated: 1, rev: 1 });
 const box = (id: string, cardId: string, extra: Partial<CardBlock> = {}): CardBlock => ({ id, type: 'card', x: 0, y: 0, w: 220, h: 40, z: 1, cardId, ...extra });
 
 beforeEach(() => {

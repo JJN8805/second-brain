@@ -46,6 +46,16 @@ beforeEach(() => {
 });
 
 describe('upgrading an existing install', () => {
+  it('erases the tags an older version stored (tags were removed) and keeps the rest of the page', async () => {
+    const old = oldInstall();
+    old.db.exec(`UPDATE pages SET tags = '["travel","plan"]' WHERE id = 'p1'`);
+    FakeDatabase.next = old;
+    const s = await createTauriStorage();
+    expect(old.db.prepare("SELECT COUNT(*) n FROM pages WHERE tags <> '[]'").get()).toEqual({ n: 0 });
+    expect((await s.loadPage('p1'))?.title).toBe('First');
+    expect(await s.loadPage('p1')).not.toHaveProperty('tags');
+  });
+
   it('removes the graph tables (the second and third copies) and nothing else', async () => {
     const old = oldInstall();
     expect(tables(old)).toEqual(expect.arrayContaining(['nodes', 'edges', 'blocks', 'search_blocks', 'v_backlinks', 'blocks_fts_ai']));

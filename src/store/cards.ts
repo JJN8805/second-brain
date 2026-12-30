@@ -8,12 +8,9 @@ import { coverProblem, isVideoFile, videoMimeOf } from '../lib/media';
 
 /** A new card, in a card folder or section (or in none). */
 export function createCard(label = '', folderId: string | null = null): Page {
-  return createPage({ kind: 'card', title: label, blocks: newCardBlocks(), groupId: folderId, tags: [] });
+  return createPage({ kind: 'card', title: label, blocks: newCardBlocks(), groupId: folderId });
 }
 
-export function setCardTags(id: string, tags: string[]) {
-  mutatePage(id, (p) => void (p.tags = tags), { history: 'none' });
-}
 
 export function setCardLabel(id: string, label: string) {
   mutatePage(id, (p) => void (p.title = label), { history: 'none' });

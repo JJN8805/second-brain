@@ -1,4 +1,4 @@
-import { cleanArrows, cleanBlocks, cleanTags } from '../lib/sanitize';
+import { cleanArrows, cleanBlocks } from '../lib/sanitize';
 import { cleanIcon } from '../lib/pageIcon';
 import { cleanColor } from '../lib/colors';
 import { cleanDate, kindOf } from '../lib/pages';
@@ -34,6 +34,7 @@ export interface PageRecord {
   deleted: boolean;
   title: string;
   groupId: string | null;
+  /** Legacy: tags were removed from the app. Always [], and ignored on read; kept so older app versions that still require the field can read our records. */
   tags: string[];
   blocks: Block[];
   arrows: Arrow[];
@@ -253,7 +254,6 @@ export function normalizePage(p: Partial<Page> & { id: string }): Page {
     id: p.id,
     title: typeof p.title === 'string' ? p.title : '',
     groupId: p.groupId ?? null,
-    tags: cleanTags(p.tags),
     blocks,
     arrows: cleanArrows(p.arrows),
     drawing: p.drawing ?? null,

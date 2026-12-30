@@ -23,7 +23,7 @@ import { copyPages, cutPages, pasteHere, usePageClipboard } from '../src/store/p
 import { copyFolderToWorkspace, moveFolderToWorkspace } from '../src/store/folderWorkspaces';
 import { createCardFolder } from '../src/store/cardFolders';
 
-const page = (id: string, extra: Partial<Page> = {}): Page => ({ id, title: id, groupId: null, tags: [], blocks: [], arrows: [], created: 1, updated: 1, rev: 0, ...extra });
+const page = (id: string, extra: Partial<Page> = {}): Page => ({ id, title: id, groupId: null, blocks: [], arrows: [], created: 1, updated: 1, rev: 0, ...extra });
 const st = () => useNotes.getState();
 
 describe.each([
@@ -190,13 +190,13 @@ describe('the workspace actions', () => {
 
   it('copies pages with new ids and leaves the original', async () => {
     const w = createWorkspace('Creator');
-    const p = createPage({ title: 'Idea', tags: ['x'] });
+    const p = createPage({ title: 'Idea' });
     await flushAll();
     expect(await copyPagesToWorkspace([p.id], w.id)).toBe(1);
     expect(st().pages[p.id].title).toBe('Idea');
     const copy = st().elsewhere.find((e) => e.workspace === w.id)!;
     expect(copy.id).not.toBe(p.id);
-    expect((await storage.loadPage(copy.id))!.tags).toEqual(['x']);
+    expect((await storage.loadPage(copy.id))!.title).toBe('Idea');
   });
 
   it('copies and cuts a card, then pastes it into another workspace', async () => {

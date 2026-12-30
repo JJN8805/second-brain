@@ -21,7 +21,7 @@ describe('boxes written before notes existed', () => {
     expect(cleanBlock({ id: 'c', type: 'code', ...geo, code: 'x = 1' })).toMatchObject({ type: 'note', style: 'code', code: 'x = 1', html: '' });
   });
   it('a stored page with all three comes out as notes', () => {
-    const p = normalizePage({ id: 'p', title: 'T', groupId: null, tags: [], arrows: [], created: 1, updated: 1, rev: 1, blocks: [
+    const p = normalizePage({ id: 'p', title: 'T', groupId: null, arrows: [], created: 1, updated: 1, rev: 1, blocks: [
       { id: 'a', type: 'text', ...geo, html: '<p>a</p>' }, { id: 'b', type: 'sticky', ...geo, html: '' }, { id: 'c', type: 'code', ...geo, code: 'z' },
     ] as never });
     expect(p.blocks.map((b) => [b.type, (b as NoteBlock).style])).toEqual([['note', 'text'], ['note', 'sticky'], ['note', 'code']]);
@@ -59,7 +59,7 @@ describe('switching a note between styles', () => {
 });
 
 describe('a note on the page', () => {
-  const page = (blocks: Block[]): Page => ({ id: 'p', title: 'T', groupId: null, tags: [], blocks, arrows: [], created: 1, updated: 1, rev: 1 });
+  const page = (blocks: Block[]): Page => ({ id: 'p', title: 'T', groupId: null, blocks, arrows: [], created: 1, updated: 1, rev: 1 });
   beforeEach(() => {
     vi.stubGlobal('window', globalThis);
     vi.stubGlobal('document', { hidden: false, addEventListener() {}, removeEventListener() {} });
@@ -89,7 +89,7 @@ describe('a note on the page', () => {
 });
 
 describe('changing several notes at once', () => {
-  const page = (blocks: Block[]): Page => ({ id: 'p', title: 'T', groupId: null, tags: [], blocks, arrows: [], created: 1, updated: 1, rev: 1 });
+  const page = (blocks: Block[]): Page => ({ id: 'p', title: 'T', groupId: null, blocks, arrows: [], created: 1, updated: 1, rev: 1 });
   beforeEach(() => {
     vi.stubGlobal('window', globalThis);
     vi.stubGlobal('document', { hidden: false, addEventListener() {}, removeEventListener() {} });

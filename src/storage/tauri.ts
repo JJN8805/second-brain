@@ -172,6 +172,8 @@ const MIGRATIONS: string[][] = [
   [`ALTER TABLE pages ADD COLUMN workspace TEXT NOT NULL DEFAULT ''`, `ALTER TABLE page_groups ADD COLUMN workspace TEXT NOT NULL DEFAULT ''`],
   // v21: the picture of a card folder or section (a stored file's id; '' = none)
   [`ALTER TABLE page_groups ADD COLUMN cover TEXT NOT NULL DEFAULT ''`],
+  // v22: tags were removed from the app. The column stays (older app versions still read and write it) but is always '[]', so erase what was there.
+  [`UPDATE pages SET tags = '[]' WHERE tags <> '[]'`],
 ];
 
 async function migrate(db: Database) {
@@ -204,7 +206,6 @@ function rowToPage(r: PageRow): Page {
     id: r.id,
     title: r.title,
     groupId: r.group_id,
-    tags: parseJson(r.tags, []),
     blocks: parseJson(r.blocks, []),
     arrows: parseJson(r.arrows, []),
     drawing: r.drawing ? parseJson(r.drawing, null) : null,
@@ -244,7 +245,7 @@ function rowToPageRecord(r: PageRow): PageRecord {
     deleted: !!r.deleted,
     title: r.title,
     groupId: r.group_id,
-    tags: parseJson(r.tags, []),
+    tags: [], // legacy: tags were removed from the app
     blocks: parseJson(r.blocks, []),
     arrows: parseJson(r.arrows, []),
     drawing: r.drawing ? parseJson(r.drawing, null) : null,
@@ -386,7 +387,7 @@ export async function createTauriStorage(): Promise<NotesStorage> {
 
   /** Values in the order used by the page INSERT/UPDATE statements below. */
   const pageValues = (r: PageRecord) => [
-    r.id, r.title, r.groupId, JSON.stringify(r.tags), JSON.stringify(r.blocks), JSON.stringify(r.arrows ?? []),
+    r.id, r.title, r.groupId, '[]', JSON.stringify(r.blocks), JSON.stringify(r.arrows ?? []),
     r.created, r.updated, r.etag, r.deleted ? 1 : 0, r.drawing ? JSON.stringify(r.drawing) : '', r.color ?? null,
     kindOf(r), cleanDate(r.dailyDate), sheetJson(r.sheet), coverId(r.cover), iconOf(r.icon), archivedOf(r.archived), workspaceOf(r),
   ];
@@ -487,7 +488,7 @@ export async function createTauriStorage(): Promise<NotesStorage> {
       await db.execute(
         `INSERT INTO pages (id, title, group_id, tags, blocks, arrows, created, updated, etag, deleted, drawing, color, kind, daily_date, sheet, cover, rev, synced, icon, archived, workspace)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 0, $10, $11, $12, $13, $14, $15, 1, NULL, $16, $17, $18)`,
-        [r.id, r.title, r.groupId, JSON.stringify(r.tags), JSON.stringify(r.blocks), JSON.stringify(r.arrows ?? []), r.created, r.updated, newEtag(), r.drawing ? JSON.stringify(r.drawing) : '', r.color ?? null, kindOf(r), cleanDate(r.dailyDate), sheetJson(r.sheet), coverId(r.cover), iconOf(r.icon), archivedOf(r.archived), workspaceOf(r)],
+        [r.id, r.title, r.groupId, '[]', JSON.stringify(r.blocks), JSON.stringify(r.arrows ?? []), r.created, r.updated, newEtag(), r.drawing ? JSON.stringify(r.drawing) : '', r.color ?? null, kindOf(r), cleanDate(r.dailyDate), sheetJson(r.sheet), coverId(r.cover), iconOf(r.icon), archivedOf(r.archived), workspaceOf(r)],
       );
     },
 
@@ -662,7 +663,7 @@ export async function createTauriStorage(): Promise<NotesStorage> {
     },
 
     async savePage(page): Promise<SaveResult> {
-      const tags = JSON.stringify(page.tags);
+      const tags = '[]'; // legacy column: tags were removed from the app
       const blocks = JSON.stringify(page.blocks);
       const arrows = JSON.stringify(page.arrows);
       const drawing = page.drawing ? JSON.stringify(page.drawing) : '';
