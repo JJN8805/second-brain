@@ -20,6 +20,7 @@ import { usePageSuggest } from '../blocks/usePageSuggest';
 import { BlockHandle } from './BlockHandle';
 import { SelectionBar } from './SelectionBar';
 import { SlashMenu, type SlashState } from './SlashMenu';
+import { KeyboardBar } from './KeyboardBar';
 import { applyBlock, duplicateBlock, moveBlock, topBlockAt } from './blockCommands';
 import { DiagramBlock, MathBlock } from './mathNodes';
 import { Bookmark, ButtonBlock, QueryBlock, EmbedBlock, Column, Columns, DateChip, FileBlock, Mentions, SubPage, Toc } from './notionNodes';
@@ -265,6 +266,7 @@ export function NotionEditor({ block, pageId, focusRef, locked = false }: { bloc
       <EditorContent editor={editor} className="text-editor np-editor" />
       <div className="np-below" onClick={locked ? undefined : clickBelow} aria-hidden="true" />
       {!locked && <SelectionBar editor={editor} pageId={pageId} />}
+      {!locked && <KeyboardBar editor={editor} />}
       {slash && <SlashMenu state={slash} onPick={choose} onHover={(i) => set({ ...slash, index: i })} />}
       {suggest.popup}
     </div>

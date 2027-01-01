@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { isTextEntry } from '../../lib/util';
+import { trackKeyboardInset } from './keyboardInset';
 
 /**
  * On a touch screen: true while a text field in the page area has the focus, which is when the on-screen keyboard is up. The page then
@@ -21,20 +22,14 @@ export function useTyping(enabled: boolean): boolean {
       window.clearTimeout(timer);
       timer = window.setTimeout(() => setTyping(false), 80); // a new focus right after (box to box) cancels it
     };
-    const vv = window.visualViewport;
-    const inset = () => document.documentElement.style.setProperty('--kb', `${Math.max(0, Math.round(window.innerHeight - (vv?.height ?? window.innerHeight) - (vv?.offsetTop ?? 0)))}px`);
     document.addEventListener('focusin', onIn);
     document.addEventListener('focusout', onOut);
-    vv?.addEventListener('resize', inset);
-    vv?.addEventListener('scroll', inset);
-    inset();
+    const stopInset = trackKeyboardInset();
     return () => {
       window.clearTimeout(timer);
       document.removeEventListener('focusin', onIn);
       document.removeEventListener('focusout', onOut);
-      vv?.removeEventListener('resize', inset);
-      vv?.removeEventListener('scroll', inset);
-      document.documentElement.style.removeProperty('--kb');
+      stopInset();
     };
   }, [enabled]);
   return enabled && typing;

@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import type { MenuChoice } from '../../lib/office/notionBlocks';
+import { COARSE } from '../../lib/touch';
 
 export interface SlashState {
   /** Where the "/" is in the document, and where the typed query ends. */
@@ -27,7 +28,8 @@ export function SlashMenu({ state, onPick, onHover }: { state: SlashState; onPic
   }, [state.index, state.items]);
   const below = state.y + MAX_H + 12 < window.innerHeight;
   const left = Math.max(8, Math.min(state.x, window.innerWidth - WIDTH - 8));
-  const style = below ? { left, top: state.y + 6 } : { left, bottom: window.innerHeight - state.y + 26 };
+  // On a phone the keyboard covers the lower part of the window, so the menu sits just above the keyboard's bar, wherever the caret is.
+  const style = COARSE ? { left: 8, right: 8, width: 'auto', bottom: 'calc(var(--kb, 0px) + 56px)', maxHeight: 'min(46vh, 340px)' } : below ? { left, top: state.y + 6 } : { left, bottom: window.innerHeight - state.y + 26 };
   return createPortal(
     <div ref={list} className="np-slash" role="listbox" aria-label="Insert a block" style={style} onMouseDown={(e) => e.preventDefault()}>
       {state.items.map((b, i) => (
