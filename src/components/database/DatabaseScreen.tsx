@@ -1,4 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { COARSE } from '../../lib/touch';
+import { trackKeyboardInset } from '../editor/keyboardInset';
 import type { DatabaseDef, DbFilter, FilterOp, PropDef, ViewDef, ViewKind } from '../../types';
 import { databaseOf, defaultsFor, needsValue, OP_LABEL, opsFor, rowsOf, viewRows, VIEW_KINDS, VIEW_LABEL, type Env } from '../../lib/office/database';
 import { sourceRows } from '../../lib/office/baseRows';
@@ -30,6 +32,7 @@ export function DatabaseScreen({ pageId }: { pageId: string }) {
   const [search, setSearch] = useState('');
   const groups = useNotes((s) => s.groups);
   const rows = useMemo(() => (db ? (db.source ? sourceRows(pages, groups, pageId, db) : rowsOf(pages, pageId)) : []), [pages, groups, pageId, db]);
+  useEffect(() => (COARSE ? trackKeyboardInset() : undefined), []);
   if (!db) return null;
   const view = db.views.find((v) => v.id === viewId) ?? db.views[0];
   const env: Env = { pages };

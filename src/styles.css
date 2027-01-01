@@ -2585,3 +2585,13 @@ span.note-title { display: flex; align-items: center; overflow: hidden; white-sp
   .db-addrow, .db-tab, .db-tool { min-height: 44px; }
   .db-line .db-rowmenu { min-height: 44px; min-width: 44px; }
 }
+
+/* Editing database cells on a phone: room under the last row for the keyboard, and a Move button on board cards (dragging needs a mouse). */
+.db-cardmove { display: none; }
+@media (pointer: coarse) {
+  .db .db-wrap { padding-bottom: calc(var(--kb, 0px) + 30vh); }
+  .db-cardmove { display: inline-block; border: 1px solid var(--rule); background: var(--sheet); color: var(--graphite); font: inherit; font-size: 13px; border-radius: 6px; min-height: 40px; padding: 0 12px; margin: 0 0 6px; cursor: pointer; }
+  .db-card-title { min-height: 40px; }
+  .db-board { scroll-snap-type: x proximity; }
+  .db-col { flex-basis: 82vw; scroll-snap-align: start; }
+}

@@ -3,6 +3,7 @@ import { OPTION_COLORS, showValue, type Env, type Row, valueOf } from '../../lib
 import { addOption, setCell } from '../../store/database';
 import { useAutofill } from '../../store/dbAutofill';
 import { ask, openMenu, toast, type MenuItem } from '../../store/ui';
+import { cellTouch } from './cellTouch';
 
 const safeUrl = (u: string) => (/^(https?:\/\/|mailto:)/i.test(u) ? u : '');
 
@@ -37,7 +38,7 @@ export function Cell({ dbId, db, row, prop, env, bare }: { dbId: string; db: Dat
       const text = typeof v === 'string' ? v : '';
       return (
         <span className={cls}>
-          <input className="db-input" aria-label={prop.name} value={text} onChange={(e) => setCell(row.id, prop.id, e.target.value || undefined, key)} />
+          <input className="db-input" aria-label={prop.name} value={text} {...cellTouch()} onChange={(e) => setCell(row.id, prop.id, e.target.value || undefined, key)} />
           {prop.type === 'url' && safeUrl(text) && (
             <a className="db-open" href={safeUrl(text)} target="_blank" rel="noreferrer noopener" aria-label="Open link" title="Open link">↗</a>
           )}
@@ -66,6 +67,8 @@ export function Cell({ dbId, db, row, prop, env, bare }: { dbId: string; db: Dat
           <input
             className="db-input"
             type="number"
+            inputMode="decimal"
+            {...cellTouch()}
             aria-label={prop.name}
             value={typeof v === 'number' ? v : ''}
             onChange={(e) => setCell(row.id, prop.id, e.target.value === '' ? undefined : Number(e.target.value), key)}

@@ -6,6 +6,8 @@ import { setCell, setRowTitle } from '../../store/database';
 import { deletePage } from '../../store/notes/pages';
 import { useNotes } from '../../store/notes';
 import { openMenu } from '../../store/ui';
+import { COARSE } from '../../lib/touch';
+import { cellTouch } from './cellTouch';
 import { Cell, Chip } from './cells';
 import { dateMenu, groupMenu, newPropMenu } from './dbMenus';
 import { propMenu } from './propMenu';
@@ -53,7 +55,7 @@ export function TableView({ pageId, db, view, rows, env, open, create }: ViewPro
           {rows.map((r) => (
             <tr key={r.id} className="db-row">
               <td className="db-name">
-                <input className="db-input" aria-label="Name" value={r.title} placeholder="Untitled" onChange={(e) => setRowTitle(r.id, e.target.value)} />
+                <input className="db-input" aria-label="Name" value={r.title} placeholder="Untitled" onChange={(e) => setRowTitle(r.id, e.target.value)} {...cellTouch()} />
                 <button type="button" className="db-openbtn" onClick={() => open(r.id)} aria-label={`Open ${r.title || 'row'}`}>Open</button>
                 <button type="button" className="db-rowmenu" aria-label="Row menu" onClick={(e) => rowMenu(e.currentTarget, r.id, open)}>⋯</button>
               </td>
@@ -70,11 +72,22 @@ export function TableView({ pageId, db, view, rows, env, open, create }: ViewPro
 
 /* ---------------- shared card ---------------- */
 
-function Card({ pageId, db, view, row, env, open, draggable }: { pageId: string; db: DatabaseDef; view: ViewDef; row: Row; env: Env; open: (id: string) => void; draggable?: boolean }) {
+function Card({ pageId, db, view, row, env, open, draggable, columns }: { pageId: string; db: DatabaseDef; view: ViewDef; row: Row; env: Env; open: (id: string) => void; draggable?: boolean; columns?: { id: string; name: string }[] }) {
   const shown = visible(db, view).filter((p) => p.id !== view.group && p.id !== view.date && (p.type === 'formula' || p.type === 'rollup' || (row.v[p.id] !== undefined))).slice(0, 4);
   return (
     <div className="db-card" draggable={draggable} onDragStart={(e) => e.dataTransfer.setData('text/x-db-row', row.id)}>
       <button type="button" className="db-card-title" onClick={() => open(row.id)}>{row.title || 'Untitled'}</button>
+      {COARSE && columns && (
+        <button
+          type="button"
+          className="db-cardmove"
+          aria-label={`Move ${row.title || 'card'} to another column`}
+          title="Move to another column"
+          onClick={(e) => openMenu(e.currentTarget, columns.map((c) => ({ label: c.name, icon: null, check: (row.v[view.group ?? ''] ?? '') === c.id || (!c.id && row.v[view.group ?? ''] === undefined), action: () => setCell(row.id, view.group ?? '', c.id || undefined) })))}
+        >
+          Move ⇄
+        </button>
+      )}
       {shown.map((p) => (
         <div key={p.id} className="db-card-prop"><Cell dbId={pageId} db={db} row={row} prop={p} env={env} bare /></div>
       ))}
@@ -112,7 +125,7 @@ export function BoardView(p: ViewProps) {
             {c.id ? <Chip o={{ id: c.id, name: c.name, color: c.color }} /> : <span className="db-chip">{c.name}</span>}
             <span className="db-col-n">{c.rows.length}</span>
           </h3>
-          {c.rows.map((r) => <Card key={r.id} pageId={pageId} db={db} view={view} row={r} env={env} open={open} draggable />)}
+          {c.rows.map((r) => <Card key={r.id} pageId={pageId} db={db} view={view} row={r} env={env} open={open} draggable columns={cols} />)}
           <button type="button" className="db-addrow" onClick={() => create(c.id || undefined)}>+ New</button>
         </section>
       ))}
