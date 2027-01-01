@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useState } from 'react';
+import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Editor } from '@tiptap/react';
 import { turnChoices } from '../../lib/office/notionBlocks';
@@ -43,6 +43,8 @@ export function SelectionBar({ editor, pageId }: { editor: Editor | null; pageId
   const [, tick] = useReducer((n: number) => n + 1, 0);
   const [at, setAt] = useState<{ x: number; y: number; above: boolean } | null>(null);
   const addons = useAddons((s) => s.loaded);
+  const bar = useRef<HTMLDivElement>(null);
+  const [left, setLeft] = useState<number | null>(null);
 
   useEffect(() => {
     if (!editor) return;
@@ -70,6 +72,14 @@ export function SelectionBar({ editor, pageId }: { editor: Editor | null; pageId
       editor.off('transaction', update);
     };
   }, [editor]);
+
+  // The bar's real width is only known once it is drawn (touch screens make the buttons larger), so the left edge is fixed up after
+  // drawing: centred on the selection, but never past either edge of the window.
+  useLayoutEffect(() => {
+    if (!at || !bar.current) return setLeft(null);
+    const w = bar.current.offsetWidth;
+    setLeft(Math.max(8, Math.min(at.x - w / 2, window.innerWidth - w - 8)));
+  });
 
   if (!editor || !at) return null;
   const run = (f: () => void) => (e: { preventDefault: () => void }) => {
@@ -101,9 +111,9 @@ export function SelectionBar({ editor, pageId }: { editor: Editor | null; pageId
       {child}
     </button>
   );
-  const style = { left: Math.max(8, Math.min(at.x - 150, window.innerWidth - 316)), top: at.y, transform: at.above ? 'translateY(-100%)' : 'none' };
+  const style = { left: left ?? 8, top: at.y, transform: at.above ? 'translateY(-100%)' : 'none' };
   return createPortal(
-    <div className="np-sel" role="toolbar" aria-label="Format selected text" style={style} onMouseDown={(e) => e.preventDefault()}>
+    <div ref={bar} className="np-sel" role="toolbar" aria-label="Format selected text" style={style} onMouseDown={(e) => e.preventDefault()}>
       <button type="button" className="np-sel-turn" aria-label="Turn into" title="Turn into" onMouseDown={(e) => { e.preventDefault(); turn(e.currentTarget); }}>
         {blockName(editor)} ▾
       </button>
