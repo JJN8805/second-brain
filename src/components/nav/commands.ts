@@ -1,24 +1,71 @@
+import { openReminderForm } from '../../store/reminders';
+import { COARSE } from '../../lib/touch';
 import { currentRoute, navigate } from '../../lib/route';
 import { dateKey } from '../../lib/daily';
 import { isDarkTheme } from '../../lib/settings';
-import { goToDay } from '../ui/Calendar';
+import { openJournal, useJournal } from '../../store/journal';
+import { openWeekly } from '../../store/weekly';
 import { createCard } from '../../store/cards';
 import { pinPage } from '../../widgets';
 import { widgetsAvailableNow } from '../../widgets/host';
 import { createGroup, getStorage, redo, setFilter, undo, useNotes } from '../../store/notes';
+import { toggleFocusMode } from '../../store/focusMode';
 import { openNav } from '../../store/nav';
+import { openTidy } from '../../store/tidy';
+import { openShortcuts } from '../../store/shortcutsUi';
 import { addonCommands } from '../../addons/store';
-import { openTemplatePicker } from '../../store/picker';
 import { openSettings } from '../../store/settingsUi';
 import { setPalette, setTheme, usePrefs } from '../../store/prefs';
 import { ask } from '../../store/ui';
 import { activeTheme } from '../../lib/themes';
 import { MOD_LABEL } from '../../lib/util';
 import type { IconName } from '../ui/Icon';
+import type { FeatureId } from '../../lib/features';
+import { featureOn } from '../../store/features';
+import { archivePage, restorePage } from '../../store/archive';
+import { canArchive, isArchived } from '../../lib/pages';
+import { openNewPage } from '../library/shared';
+import { pageApp } from '../../lib/office/app';
+import { listWorkspaces } from '../../lib/workspaces';
+import { openTodayAll } from '../../store/todayAll';
+import { openFindAll } from '../../store/findAll';
+import { switchWorkspace } from '../../store/workspaces';
+import { pasteHere, usePageClipboard } from '../../store/pageClipboard';
+import { newWorkspaceFlow, quickCaptureFlow } from '../library/workspaceMenu';
+import { closeTabAt, setSidePage, useTabs } from '../../store/tabs';
+import { mergeFlow } from '../../store/extract';
+import { openSourceView } from '../../store/sourceView';
+import { useCommandKeys } from '../../store/commandKeys';
+import { showCombo } from '../../lib/commandKeys';
+import { chooseJsonCanvas } from '../../store/jsonCanvasImport';
+import { deleteSavedMenu } from '../../store/savedSearches';
+import { copyWikiLink } from '../../store/wikiLinks';
+import { copyAppLink, openAppLinkFlow } from '../../store/appLinkUi';
+
+/** "Switch to X" for each other workspace, and a way to make one. */
+function workspaceCommands(): Command[] {
+  const st = useNotes.getState();
+  const open = st.workspace ?? '';
+  const others = listWorkspaces(st.workspaces, st.mainName).filter((w) => w.id !== open);
+  const clip = usePageClipboard.getState().clip;
+  return [
+    { id: 'open-json-canvas', feature: 'canvas' as const, icon: 'download' as const, title: 'Open a JSON Canvas file (.canvas)…', run: chooseJsonCanvas },
+    { id: 'delete-saved-search', icon: 'search' as const, title: 'Delete a saved search…', run: () => deleteSavedMenu(document.body) },
+    { id: 'open-app-link', feature: 'links' as const, icon: 'link' as const, title: 'Open a Second Brain link…', run: () => void openAppLinkFlow() },
+    ...(clip ? [{ id: 'paste-here', feature: 'workspaces' as const, icon: 'clipboard' as const, title: `Paste ${clip.ids.length} ${clip.noun}${clip.ids.length === 1 ? '' : 's'} here`, run: () => void pasteHere() } satisfies Command] : []),
+    ...others.map((w): Command => ({ id: `workspace-${w.id || 'main'}`, feature: 'workspaces', icon: 'pages', title: `Switch to workspace: ${w.name}`, run: () => void switchWorkspace(w.id) })),
+    ...listWorkspaces(st.workspaces, st.mainName).map((w): Command => ({ id: `capture-${w.id || 'main'}`, feature: 'workspaces', icon: 'plus', title: `Quick note to ${w.name}…`, run: () => void quickCaptureFlow(w.id) })),
+    { id: 'workspace-find', feature: 'workspaces', icon: 'search', title: 'Find in every workspace…', run: () => openFindAll() },
+    { id: 'workspace-today', feature: 'workspaces', icon: 'today', title: 'Today in every workspace', run: () => void openTodayAll() },
+    { id: 'workspace-new', feature: 'workspaces', icon: 'plus', title: 'New workspace…', run: () => void newWorkspaceFlow() },
+  ];
+}
 
 export interface Command {
   id: string;
   title: string;
+  /** The feature this belongs to: with it switched off the command is not offered. */
+  feature?: FeatureId;
   /** Shortcut shown on the right. */
   keys?: string;
   icon?: IconName;
@@ -30,10 +77,18 @@ export function buildCommands(): Command[] {
   const route = currentRoute();
   const onPage = route.name === 'page' ? route.id : null;
   const list: Command[] = [
-    { id: 'new-page', icon: 'plus', title: 'New page', run: openTemplatePicker },
-    { id: 'today', icon: 'today', title: 'Open today’s page', keys: 'Ctrl+Alt+D', run: () => goToDay(dateKey()) },
+    { id: 'new-page', icon: 'plus', title: 'New page', run: openNewPage },
+    { id: 'quick-note', feature: 'canvas', icon: 'edit', title: 'Quick note', keys: `${MOD_LABEL}+Alt+N`, run: () => void quickCaptureFlow() },
+    { id: 'today', feature: 'journal', icon: 'today', title: 'Open today in the journal', keys: 'Ctrl+Alt+D', run: () => openJournal(dateKey()) },
+    { id: 'journal', feature: 'journal', icon: 'book', title: 'Open the journal', run: () => openJournal() },
+    { id: 'weekly', feature: 'journal', icon: 'calendar', title: 'Review my week…', run: () => openWeekly(route.name === 'library' ? useJournal.getState().date : dateKey()) },
+    ...(COARSE ? [] : [{ id: 'shortcuts', icon: 'keyboard' as const, title: 'Keyboard shortcuts', keys: '?', run: openShortcuts }]),
     { id: 'switcher', icon: 'search', title: 'Open quick switcher', keys: `${MOD_LABEL}+O`, run: () => openNav('switcher') },
-    { id: 'graph', icon: 'graph', title: 'Open graph view', run: () => openNav('graph') },
+    { id: 'reminders', feature: 'reminders', icon: 'bell', title: 'Open reminders', run: () => { setFilter({ kind: 'reminders' }); navigate({ name: 'library' }); } },
+    { id: 'new-reminder', feature: 'reminders', icon: 'bell', title: 'New reminder…', run: () => { setFilter({ kind: 'reminders' }); navigate({ name: 'library' }); openReminderForm(''); } },
+    { id: 'archive', feature: 'archive', icon: 'archive', title: 'Open the archive', run: () => { setFilter({ kind: 'archive' }); navigate({ name: 'library' }); } },
+    ...workspaceCommands(),
+    { id: 'graph', feature: 'graph', icon: 'graph', title: 'Open graph view', run: () => openNav('graph') },
     {
       id: 'library',
       icon: 'pages',
@@ -45,6 +100,7 @@ export function buildCommands(): Command[] {
     },
     {
       id: 'groups',
+      feature: 'groups',
       icon: 'folder',
       title: 'Browse groups',
       run: () => {
@@ -53,16 +109,8 @@ export function buildCommands(): Command[] {
       },
     },
     {
-      id: 'tags',
-      icon: 'tag',
-      title: 'Browse tags',
-      run: () => {
-        setFilter({ kind: 'tags' });
-        navigate({ name: 'library' });
-      },
-    },
-    {
       id: 'cards',
+      feature: 'cards',
       icon: 'card',
       title: 'Browse cards',
       run: () => {
@@ -72,6 +120,7 @@ export function buildCommands(): Command[] {
     },
     {
       id: 'new-card',
+      feature: 'cards',
       icon: 'card',
       title: 'New card',
       run: () => {
@@ -82,6 +131,7 @@ export function buildCommands(): Command[] {
     },
     {
       id: 'new-group',
+      feature: 'groups',
       icon: 'folder',
       title: 'New group',
       run: async () => {
@@ -106,11 +156,29 @@ export function buildCommands(): Command[] {
   ];
   if (onPage && useNotes.getState().pages[onPage]) {
     list.push(
-      ...(widgetsAvailableNow() ? [{ id: 'pin-page', icon: 'pin' as const, title: 'Pin this page to the desktop', run: () => void pinPage(useNotes.getState().pages[onPage]) }] : []),
+      ...(widgetsAvailableNow() ? [{ id: 'pin-page', feature: 'widgets' as const, icon: 'pin' as const, title: 'Pin this page to the desktop', run: () => void pinPage(useNotes.getState().pages[onPage]) }] : []),
       { id: 'outline', icon: 'outline', title: 'Show outline and links of this page', run: () => openNav('outline') },
+      ...(pageApp(useNotes.getState().pages[onPage]) ? [] : [{ id: 'space', feature: 'space' as const, icon: 'graph' as const, title: 'Open this page in 3D', run: () => openNav('space') }]),
+      { id: 'focus', feature: 'canvas' as const, icon: 'frame' as const, title: 'Focus mode: hide everything but the page', keys: `${MOD_LABEL}+Shift+F`, run: () => toggleFocusMode() },
+      ...(useNotes.getState().pages[onPage] && canArchive(useNotes.getState().pages[onPage])
+        ? [isArchived(useNotes.getState().pages[onPage])
+            ? { id: 'restore-page', feature: 'archive' as const, icon: 'archive' as const, title: 'Restore this page from the Archive', run: () => void restorePage(onPage) }
+            : { id: 'archive-page', feature: 'archive' as const, icon: 'archive' as const, title: 'Archive this page', run: () => void (archivePage(onPage) && navigate({ name: 'library' })) }]
+        : []),
+      { id: 'copy-wiki', feature: 'links' as const, icon: 'link' as const, title: 'Copy a [[link]] to this page', run: () => void copyWikiLink(onPage) },
+      { id: 'copy-app-link', feature: 'links' as const, icon: 'link' as const, title: 'Copy a secondbrain:// address of this page', run: () => void copyAppLink(onPage) },
+      { id: 'source-view', icon: 'edit' as const, title: 'Show this page as Markdown', run: () => openSourceView(onPage) },
+      ...(['doc', 'script'].includes(pageApp(useNotes.getState().pages[onPage]) ?? '') ? [{ id: 'merge-page', icon: 'pages' as const, title: 'Merge this page into another…', run: () => void mergeFlow(onPage) }] : []),
+      { id: 'tab-close', feature: 'tabs' as const, icon: 'close' as const, title: 'Close this tab', run: () => { const next = closeTabAt(onPage, onPage); if (next !== null) navigate(next ? { name: 'page', id: next } : { name: 'library' }); } },
+      ...(useTabs.getState().side ? [{ id: 'side-close', feature: 'tabs' as const, icon: 'close' as const, title: 'Close the page beside', run: () => setSidePage(null) }] : []),
+      { id: 'tidy', icon: 'pages', title: 'Tidy this page…', run: () => openTidy(onPage) },
       { id: 'undo', icon: 'undo', title: 'Undo', keys: `${MOD_LABEL}+Z`, run: () => void undo(onPage) },
       { id: 'redo', icon: 'redo', title: 'Redo', keys: `${MOD_LABEL}+Shift+Z`, run: () => void redo(onPage) },
     );
   }
-  return [...list, ...addonCommands(onPage)];
+  const mine = useCommandKeys.getState().keys;
+  const mac = MOD_LABEL !== 'Ctrl';
+  return [...list, ...addonCommands(onPage)]
+    .filter((c) => !c.feature || featureOn(c.feature))
+    .map((c) => (mine[c.id] ? { ...c, keys: showCombo(mine[c.id], mac) } : c));
 }

@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { Snapshot } from '../../storage/types';
-import { getStorage, restoreSnapshot } from '../../store/notes';
+import { getStorage, restoreSnapshot, useNotes } from '../../store/notes';
+import { diffText, unchanged } from '../../lib/textDiff';
+import { pageText } from '../../lib/pageText';
 import { Thumbnail } from '../library/Thumbnail';
 
 const fmt = (t: number) => {
@@ -16,6 +18,8 @@ const fmt = (t: number) => {
 /** Earlier versions of this page, kept on this device only. */
 export function HistoryPanel({ pageId, onClose }: { pageId: string; onClose: () => void }) {
   const [snaps, setSnaps] = useState<Snapshot[] | null>(null);
+  const [diffId, setDiffId] = useState<string | null>(null);
+  const current = useNotes((st) => st.pages[pageId]);
 
   useEffect(() => {
     let live = true;
@@ -51,6 +55,9 @@ export function HistoryPanel({ pageId, onClose }: { pageId: string; onClose: () 
                     {s.blocks.length} box{s.blocks.length === 1 ? '' : 'es'}
                     {s.title ? ` · ${s.title}` : ''}
                   </div>
+                  <button className="btn" aria-pressed={diffId === s.id} onClick={() => setDiffId(diffId === s.id ? null : s.id)}>
+                    {diffId === s.id ? 'Hide changes' : 'Show changes'}
+                  </button>{' '}
                   <button
                     className="btn"
                     onClick={async () => {
@@ -60,6 +67,7 @@ export function HistoryPanel({ pageId, onClose }: { pageId: string; onClose: () 
                   >
                     Restore this version
                   </button>
+                  {diffId === s.id && current && <Changes before={pageText({ title: s.title ?? '', blocks: s.blocks })} after={pageText({ title: current.title, blocks: current.blocks })} />}
                 </div>
               </li>
             ))}
@@ -70,5 +78,16 @@ export function HistoryPanel({ pageId, onClose }: { pageId: string; onClose: () 
         </div>
       </div>
     </div>
+  );
+}
+
+/** The words of an earlier version against the page now: removed words struck through in red, new words in green. */
+function Changes({ before, after }: { before: string; after: string }) {
+  const parts = diffText(before, after);
+  if (unchanged(parts)) return <p className="history-diff same">This version has the same words as the page now.</p>;
+  return (
+    <p className="history-diff" aria-label="Changes since this version">
+      {parts.map((p, i) => (p.kind === 'same' ? <span key={i}>{p.text}</span> : p.kind === 'add' ? <ins key={i}>{p.text}</ins> : <del key={i}>{p.text}</del>))}
+    </p>
   );
 }

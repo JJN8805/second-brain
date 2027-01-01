@@ -128,8 +128,9 @@ await page.waitForSelector('text=the file is empty', { timeout: 15000 }).then(()
 check('refused files added no boxes', (await boxes()) === n0, `${n0} -> ${await boxes()}`);
 
 // Record with the fake microphone
-const recBtn = page.locator('button.tool:has-text("Record")');
-check('Record button is offered when the window can record', await recBtn.count() === 1);
+await page.click('.tools .tool:has-text("More")');
+const recBtn = page.locator('.menu .menu-item:has-text("Record audio")');
+check('Record is offered (in More) when the window can record', await recBtn.count() === 1);
 await recBtn.click();
 await page.waitForSelector('button.tool:has-text("Stop")', { timeout: 10000 }).catch(() => {});
 await page.waitForTimeout(1800);
@@ -186,6 +187,7 @@ const backupPath = await download(page, async () => {
   await page.click('button:has-text("Encrypted backup")');
   await page.locator('input[type=password]').fill('correct horse');
   await page.keyboard.press('Enter');
+  await page.waitForSelector('.dialog:has-text("Type the passphrase again")'); // the second prompt replaces the first: wait for it
   await page.locator('input[type=password]').fill('correct horse');
   await page.keyboard.press('Enter');
 }, 'backup.json');

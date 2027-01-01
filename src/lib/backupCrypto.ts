@@ -57,10 +57,10 @@ export async function decryptBackupText(fileText: string, passphrase: string): P
   try {
     env = JSON.parse(fileText);
   } catch {
-    throw new Error('That file isn’t a Canvas Notes backup.');
+    throw new Error('That file isn’t a Second Brain backup.');
   }
-  if (env?.format !== FORMAT) throw new Error('That file isn’t an encrypted Canvas Notes backup.');
-  if (env.version !== 1 || env.kdf !== 'PBKDF2-SHA256') throw new Error('That backup was made by a newer version of Canvas Notes. Update the app and try again.');
+  if (env?.format !== FORMAT) throw new Error('That file isn’t an encrypted Second Brain backup.');
+  if (env.version !== 1 || env.kdf !== 'PBKDF2-SHA256') throw new Error('That backup was made by a newer version of Second Brain. Update the app and try again.');
   const iterations = Number(env.iterations);
   if (!Number.isInteger(iterations) || iterations < 1 || iterations > MAX_ITERATIONS) throw new Error('That backup file is damaged.');
   try {

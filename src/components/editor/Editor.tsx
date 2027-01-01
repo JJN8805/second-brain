@@ -1,20 +1,33 @@
-import { openAddonPanel, useAddons } from '../../addons/store';
+import { BackForward } from '../ui/BackForward';
+import { isJournalPage } from '../../lib/journal';
+import { openJournal } from '../../store/journal';
+import { addCardBox, createCard } from '../../store/cards';
+import { openCard } from '../../store/cardView';
+import { cardLabel } from '../../lib/cards';
+import { usePhone } from '../ui/usePhone';
+import type { MenuItem } from '../../store/ui';
+import { openAddonPanel, pageAppView, useAddons } from '../../addons/store';
+import { pageApp } from '../../lib/office/app';
+import { useFeature, useFeatures } from '../../store/features';
+import { isFeatureOn, type FeatureId } from '../../lib/features';
 import type { AddOnId } from '../../addons/types';
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { backlinksOf } from '../../lib/links';
+import { unlinkedMentions } from '../../lib/linkSyntax';
 import { flushSync } from 'react-dom';
 import { useEditorState, type Editor as TipTapEditor } from '@tiptap/react';
-import type { BlockType } from '../../types';
+import type { AddKind } from '../../types';
 import { navigate } from '../../lib/route';
-import { CalendarButton, goToDay } from '../ui/Calendar';
-import { addDays, dailyTitle, dateKey } from '../../lib/daily';
-import { isTemplate, libraryPages } from '../../lib/pages';
+import { attendanceLink } from '../../lib/attendance';
+import { cardsOf, isCard, isTemplate } from '../../lib/pages';
 import { STICKY_SIZE } from '../../lib/colors';
-import { MOD_LABEL, normTag } from '../../lib/util';
+import { MOD_LABEL } from '../../lib/util';
 import {
   addBlock,
   createGroup,
   flushPage,
   getStorage,
+  growPage,
   history,
   mutatePage,
   redo,
@@ -23,6 +36,8 @@ import {
   saveAsTemplate,
   setFilter,
   setPageGroup,
+  setDrawingBehind,
+  setPageSize,
   undo,
   useNotes,
 } from '../../store/notes';
@@ -30,33 +45,72 @@ import { addImages } from '../../store/images';
 import { addAudio, addMediaFiles } from '../../store/media';
 import { canRecord, startRecording, type Recording } from '../../lib/recorder';
 import { formatDuration } from '../../lib/media';
-import { canvasApi, freshText, resetCanvas, setSelectMode, setSelected, useCanvas } from '../../store/canvas';
-import { ask, openMenu, toast } from '../../store/ui';
+import { canvasApi, freshText, resetCanvas, setHand, setSelectMode, setSelected, useCanvas } from '../../store/canvas';
+import { ask, dismissToastsOwnedBy, openMenu, toast } from '../../store/ui';
+import { setMinimap, usePrefs } from '../../store/prefs';
 import { EXPORT_ITEMS } from '../../export/export';
 import { groupTree } from '../../lib/groups';
-import { Icon } from '../ui/Icon';
+import { Icon, type IconName } from '../ui/Icon';
 import { Canvas } from './Canvas';
 import { HistoryPanel } from './HistoryPanel';
 import { openNav } from '../../store/nav';
 import { DrawOverlay } from './DrawOverlay';
-import { closeDraw, toggleDraw, useDraw } from '../../store/draw';
+import { closeDraw, pickTool, useDraw } from '../../store/draw';
+import type { DrawToolId } from '../../lib/drawTools';
+import { ToolPanel } from './ToolPanel';
+import { AddPanel } from './AddPanel';
+import { addKindFor, chooseAdd, closeAddTool, extraFor, openAddTool } from '../../store/addTool';
+import { openTidy } from '../../store/tidy';
+import { liveDrawing } from '../../lib/drawing';
+import { SlashMenu } from './SlashMenu';
+import { useTyping } from './useTyping';
+import { setTouchDock } from '../../store/touchDock';
+import { archivePage, restorePage } from '../../store/archive';
+import { canArchive, isArchived } from '../../lib/pages';
+import { openSlash } from '../../store/slash';
+import { COARSE } from '../../lib/touch';
+import { choosePageIcon } from '../../store/pageIcon';
+import { toggleStar, useFavorites } from '../../store/favorites';
+import { setFocusMode, toggleFocusMode, useFocusMode } from '../../store/focusMode';
+import { TidyDialog } from './TidyDialog';
+import { useWorkspaceList } from '../../store/workspaces';
+import { workspaceMoveItems } from '../library/workspaceMenu';
+import { beginTitleEdit, endTitleEdit, linkMention } from '../../store/wikiLinks';
 
-export function Editor({ pageId }: { pageId: string }) {
+/**
+ * A page. `variant: 'journal'` is the page of a day inside the Journal's book: the book supplies the date and the way back, so the
+ * header is cut down to undo, redo, outline, history, the assistant and export.
+ */
+export function Editor({ pageId, variant = 'page' }: { pageId: string; variant?: 'page' | 'journal' }) {
   const exists = useNotes((s) => !!s.pages[pageId]);
   const template = useNotes((s) => isTemplate(s.pages[pageId] ?? {}));
+  // A card is its own kind of item, not a page: an address that points at one goes to the Cards gallery instead.
+  const asCard = useNotes((s) => isCard(s.pages[pageId] ?? {}));
+  // A day's page is read in the Journal: an address that points at one opens the book at that day instead.
+  const journalDay = useNotes((s) => {
+    const p = s.pages[pageId];
+    return p && isJournalPage(p) ? (p.dailyDate as string) : null;
+  });
+  const journalOn = useFeature('journal');
 
   useEffect(() => {
     resetCanvas();
     return () => {
       void flushPage(pageId);
       closeDraw();
+      closeAddTool();
       resetCanvas();
+      dismissToastsOwnedBy(pageId); // an Undo for this page must not stay on screen after leaving it
     };
   }, [pageId]);
 
+  // A day's page opens in the Journal, unless the Journal is switched off: then it is an ordinary page.
+  const redirect = variant === 'page' && !!journalDay && journalOn;
   useEffect(() => {
-    if (!exists) navigate({ name: 'library' });
-  }, [exists]);
+    if (asCard) setFilter({ kind: 'cards' });
+    if (redirect && journalDay) openJournal(journalDay);
+    else if (!exists || asCard) navigate({ name: 'library' });
+  }, [exists, asCard, redirect, journalDay]);
 
   // Start a new day for tracked checklists, and keep an attendance page current, while this page is open
   // (on opening, when the window comes back, and each minute so a page left open past midnight rolls over).
@@ -74,20 +128,45 @@ export function Editor({ pageId }: { pageId: string }) {
     };
   }, [pageId]);
 
-  if (!exists) return null;
+  const app = useNotes((s) => pageApp(s.pages[pageId]));
+  useAddons((s) => s.loaded); // a Workspace page changes how it looks when the add-on starts or stops
+  const view = pageAppView(app);
+  const focusOn = useFocusMode((s) => s.on) && variant === 'page';
+  const typing = useTyping(COARSE);
+  const oneSelected = useCanvas((s) => s.selected.length === 1);
+  useEffect(() => () => setFocusMode(false), [pageId]); // leaving a page leaves focus mode
+  // After every hook: the page can disappear while it is open (moved to another workspace, deleted elsewhere), and a hook below a
+  // return would then be skipped ("Rendered fewer hooks than expected").
+  if (!exists || asCard || redirect) return null;
   return (
-    <div className="editor">
-      <EditorHeader pageId={pageId} />
-      {template && <TemplateBanner />}
-      <DailyBar pageId={pageId} />
+    <div className={'editor' + (focusOn ? ' focus-mode' : '') + (typing ? ' typing' : '') + (COARSE && oneSelected ? ' has-sel' : '')}>
+      {focusOn && (
+        <button className="focus-exit" onClick={toggleFocusMode} title={`Leave focus mode (${MOD_LABEL}+Shift+F)`}>
+          Leave focus mode
+        </button>
+      )}
+      <EditorHeader pageId={pageId} compact={variant === 'journal'} />
+      {template && variant === 'page' && <TemplateBanner />}
       <div className="ed-body">
-        <Canvas pageId={pageId} />
-        <DrawOverlay pageId={pageId} />
-        <AddToolbar pageId={pageId} />
-        <FormatBar />
-        <ZoomControls />
+        {view?.Screen ? (
+          <view.Screen pageId={pageId} />
+        ) : (
+          <>
+            <Canvas pageId={pageId} />
+            <DrawOverlay pageId={pageId} />
+            <AddToolbar pageId={pageId} />
+            <ToolPanel />
+            <AddPanel pageId={pageId} />
+            <FormatBar pageId={pageId} insert />
+            <ZoomControls />
+            <SlashMenu pageId={pageId} />
+            {COARSE && <div className="touch-dock" ref={setTouchDock} />}
+          </>
+        )}
+        {view?.Extras && <view.Extras pageId={pageId} />}
         <AddonPanel key={pageId} pageId={pageId} />
       </div>
+      <TidyDialog />
     </div>
   );
 }
@@ -98,31 +177,6 @@ function AddonPanel({ pageId }: { pageId: string }) {
   const open = useAddons((s) => s.panel);
   const Panel = open ? loaded[open]?.Panel : undefined;
   return Panel ? <Panel pageId={pageId} onClose={() => openAddonPanel(null)} /> : null;
-}
-
-/** On a daily page: the previous and next day, the date's calendar, and a way back to today. */
-function DailyBar({ pageId }: { pageId: string }) {
-  const date = useNotes((s) => {
-    const p = s.pages[pageId];
-    return p && !isTemplate(p) ? p.dailyDate ?? null : null;
-  });
-  if (!date) return null;
-  return (
-    <div className="daily-bar" role="navigation" aria-label="Daily page">
-      <button className="icon-btn" aria-label="Previous day" title="Previous day" onClick={() => goToDay(addDays(date, -1))}>
-        <Icon name="back" />
-      </button>
-      <CalendarButton selected={date} label={dailyTitle(date)} align="left" />
-      <button className="icon-btn" aria-label="Next day" title="Next day" onClick={() => goToDay(addDays(date, 1))}>
-        <span style={{ display: 'inline-flex', transform: 'scaleX(-1)' }}><Icon name="back" /></span>
-      </button>
-      {date !== dateKey() && (
-        <button className="btn" onClick={() => goToDay(dateKey())}>
-          Today
-        </button>
-      )}
-    </div>
-  );
 }
 
 /** Shown while a template is open, so it can't be mistaken for a page. */
@@ -146,75 +200,142 @@ function TemplateBanner() {
 
 /* ---------------- Header ---------------- */
 
-/** Pages that mention this one as [[its title]]. Hidden when there are none (or the graph is unavailable). */
+/** Pages that mention this one as [[its title]]. Hidden when there are none. Worked out from the pages themselves, so it is always current. */
 function Backlinks({ pageId }: { pageId: string }) {
-  const title = useNotes((s) => s.pages[pageId]?.title);
-  const updated = useNotes((s) => s.pages[pageId]?.updated);
-  const titles = useNotes((s) => s.pages);
-  const [links, setLinks] = useState<{ pageId: string; title: string }[]>([]);
-  useEffect(() => {
-    const graph = getStorage().graph;
-    if (!graph) return;
-    let live = true;
-    // Saves reach the graph a moment after the store changes.
-    const t = setTimeout(() => {
-      void graph.idle().then(() => graph.backlinks(pageId)).then((l) => live && setLinks(l.filter((b) => titles[b.pageId])));
-    }, 800);
-    return () => {
-      live = false;
-      clearTimeout(t);
-    };
-    // titles changes on every edit of any page, which is when backlinks may change
-  }, [pageId, title, updated, titles]);
-  if (!links.length) return null;
+  const pages = useDeferredValue(useNotes((s) => s.pages)); // worked out after typing settles, so a keystroke never waits for it
+  const links = useMemo(() => backlinksOf(pageId, pages), [pageId, pages]);
+  const mentions = useMemo(() => unlinkedMentions(pageId, pages), [pageId, pages]);
+  if (!links.length && !mentions.length) return null;
   return (
     <button
       className="btn ed-backlinks"
+      aria-label={`Linked from ${links.length}${mentions.length ? `, mentioned in ${mentions.length} more places without a link` : ''}`}
       onClick={(e) =>
         openMenu(e.currentTarget, [
-          { heading: 'Linked from' },
-          ...links.map((l) => ({ label: titles[l.pageId]?.title || 'Untitled', action: () => navigate({ name: 'page', id: l.pageId }) })),
+          ...(links.length ? [{ heading: 'Linked from' } as const, ...links.map((l) => ({ label: l.title, action: () => navigate({ name: 'page', id: l.pageId }) }))] : []),
+          ...(mentions.length
+            ? [
+                { heading: 'Mentioned without a link (choose one to link it)' } as const,
+                ...mentions.slice(0, 12).map((m) => ({ label: `${m.pageTitle}: ${m.snippet}`.slice(0, 90), action: () => linkMention(pageId, m) })),
+              ]
+            : []),
         ])
       }
     >
       <Icon name="link" size={16} />
-      Linked from {links.length}
+      {links.length ? `Linked from ${links.length}` : 'Mentions'}
+      {mentions.length ? <span className="ed-mention-count" title="Places that write this page’s name without a link"> {mentions.length} unlinked</span> : null}
     </button>
   );
 }
 
-function EditorHeader({ pageId }: { pageId: string }) {
+function EditorHeader({ pageId, compact = false }: { pageId: string; compact?: boolean }) {
   const title = useNotes((s) => s.pages[pageId]?.title ?? '');
   const groupId = useNotes((s) => s.pages[pageId]?.groupId ?? null);
   const blockCount = useNotes((s) => s.pages[pageId]?.blocks.length ?? 0);
   const groups = useNotes((s) => s.groups);
   const template = useNotes((s) => isTemplate(s.pages[pageId] ?? {}));
+  const attendance = useNotes((s) => !!attendanceLink(s.pages[pageId] ?? { blocks: [] }));
   useNotes((s) => s.historyVersion); // re-render when undo/redo availability changes
   const canUndo = history.canUndo(pageId);
   const canRedo = history.canRedo(pageId);
   const titleRef = useRef<HTMLInputElement>(null);
   const [showHistory, setShowHistory] = useState(false);
+  const [more, setMore] = useState(false); // phone: the rest of the header's controls, folded away until asked for
+  const sheet = useNotes((s) => s.pages[pageId]?.sheet ?? null);
+  const app = useNotes((s) => pageApp(s.pages[pageId]));
+  const groupsOn = useFeature('groups');
+  const linksOn = useFeature('links');
+  const templatesOn = useFeature('templates');
+  const spaceOn = useFeature('space');
+  const canvasOn = useFeature('canvas');
+  const archiveOn = useFeature('archive');
+  const canArch = useNotes((s) => !!s.pages[pageId] && canArchive(s.pages[pageId]));
+  const archived = useNotes((s) => !!s.pages[pageId] && isArchived(s.pages[pageId]));
+  const wsOn = useFeature('workspaces');
+  const wsCount = useWorkspaceList().length;
   const addons = useAddons((s) => s.loaded);
   const openAddon = useAddons((s) => s.panel);
+  const phone = usePhone();
 
   useEffect(() => {
-    if (!title && !blockCount) titleRef.current?.focus();
+    if (!compact && !title && !blockCount) titleRef.current?.focus();
     // only on open
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const saveTemplate = async () => {
+    const name = await ask({ title: 'Save as template', initial: title, okLabel: 'Save template', placeholder: 'Template name', text: 'New pages made from it are independent copies.' });
+    if (name !== null && saveAsTemplate(pageId, name)) toast(`Saved template “${name.trim() || title || 'Untitled template'}”`);
+  };
+  const sizeItems = (): MenuItem[] => {
+    const landscape = !!sheet && sheet.w > sheet.h;
+    return [
+      { heading: 'Page size' },
+      { label: 'Portrait page', check: !!sheet && !landscape, action: () => setPageSize(pageId, 'portrait') },
+      { label: 'Landscape page', check: landscape, action: () => setPageSize(pageId, 'landscape') },
+      { label: 'Infinite page', check: !sheet, action: () => setPageSize(pageId, 'infinite') },
+      ...(sheet
+        ? [
+            { separator: true as const },
+            { label: 'Add room below', action: () => growPage(pageId, 'down') },
+            { label: 'Add room to the right', action: () => growPage(pageId, 'right') },
+          ]
+        : []),
+      { separator: true as const },
+      { label: 'Tidy layout…', action: () => openTidy(pageId) },
+      ...(liveDrawing(useNotes.getState().pages[pageId]?.drawing)
+        ? [
+            { separator: true as const },
+            { heading: 'Drawing' },
+            { label: 'In front of the boxes', check: !useNotes.getState().pages[pageId]?.drawing?.behind, action: () => setDrawingBehind(pageId, false) },
+            { label: 'Behind all the boxes', check: !!useNotes.getState().pages[pageId]?.drawing?.behind, action: () => setDrawingBehind(pageId, true) },
+          ]
+        : []),
+    ];
+  };
+  const archiveNow = () => {
+    if (archived) restorePage(pageId);
+    else if (archivePage(pageId)) navigate({ name: 'library' });
+  };
+  const wsItems = (): MenuItem[] => workspaceMoveItems([pageId], () => navigate({ name: 'library' })).slice(0, -1);
+  const canSize = app !== 'doc' && app !== 'sheet' && app !== 'script'; // free-canvas pages and slides: a script, document or sheet has no canvas to size or see in 3D
+  const canSpace = canSize && spaceOn;
+  const showTemplate = !template && !compact && templatesOn;
+  const showWs = wsOn && wsCount > 1 && canArch && !template;
+  const showArchive = archiveOn && canArch && !template;
+  /** The laptop's "⋯ Page" menu: the things you do now and then, so the header keeps only what you reach for often. */
+  const pageMenu = (anchor: HTMLElement) =>
+    openMenu(anchor, [
+      ...(showTemplate ? [{ label: 'Save as template…', icon: 'template' as const, action: () => void saveTemplate() }] : []),
+      ...(canSpace ? [{ label: '3D view', icon: 'graph' as const, action: () => openNav('space') }] : []),
+      ...(canSize ? [{ separator: true as const }, ...sizeItems()] : []),
+      ...(showWs ? [{ separator: true as const }, ...wsItems()] : []),
+      ...(showArchive ? [{ separator: true as const }, { label: archived ? 'Restore from the Archive' : 'Archive page', icon: 'archive' as const, action: archiveNow }] : []),
+    ].filter((item, i, all) => !('separator' in item) || (i > 0 && i < all.length - 1)));
+  const pageMenuHasItems = showTemplate || canSpace || canSize || showWs || showArchive;
+
   return (
-    <header className="ed-head">
+    <header className={'ed-head' + (compact ? ' compact' : '') + (more ? ' more' : '')}>
+      {!compact && (
       <button
         className="btn ed-back"
         onClick={() => {
           if (template) setFilter({ kind: 'templates' });
+          else if (attendance) setFilter({ kind: 'journal' });
           navigate({ name: 'library' });
         }}
       >
         <Icon name="back" />
-        {template ? 'Templates' : 'Library'}
+        <span className="ed-back-lbl">{template ? 'Templates' : attendance ? 'Journal' : 'Library'}</span>
       </button>
+      )}
+      {!compact && <BackForward />}
+      {!compact && !template && <IconButton pageId={pageId} />}
+      {!compact && app === 'doc' && !template && (
+        <span className="ed-crumb" title={title || 'New page'}>{title || 'New page'}</span>
+      )}
+      {!compact && !(app === 'doc' && !template) && (
       <input
         ref={titleRef}
         className="ed-title"
@@ -222,6 +343,8 @@ function EditorHeader({ pageId }: { pageId: string }) {
         placeholder={template ? 'Untitled template' : 'Untitled'}
         aria-label={template ? 'Template name' : 'Page title'}
         maxLength={120}
+        onFocus={() => beginTitleEdit(pageId)}
+        onBlur={() => endTitleEdit(pageId)}
         onChange={(e) =>
           mutatePage(pageId, (p) => {
             p.title = e.target.value;
@@ -231,6 +354,8 @@ function EditorHeader({ pageId }: { pageId: string }) {
           if (e.key === 'Enter') e.currentTarget.blur();
         }}
       />
+      )}
+      {!compact && !template && <StarButton pageId={pageId} />}
       <div className="ed-actions">
         <button className="icon-btn" aria-label="Undo" title={`Undo (${MOD_LABEL}+Z)`} disabled={!canUndo} onClick={() => undo(pageId)}>
           <Icon name="undo" />
@@ -239,8 +364,14 @@ function EditorHeader({ pageId }: { pageId: string }) {
           <Icon name="redo" />
         </button>
       </div>
-      {!template && (
+      {!compact && (
+        <button className="icon-btn ed-more" aria-expanded={more} aria-label={more ? 'Fewer page options' : 'More page options'} title="Group, outline, history, export…" onClick={() => setMore(!more)}>
+          <Icon name="more" size={22} />
+        </button>
+      )}
+      {!template && !compact && (
         <>
+      {groupsOn && (
       <select
         className="field ed-group"
         aria-label="Group"
@@ -262,10 +393,12 @@ function EditorHeader({ pageId }: { pageId: string }) {
         ))}
         <option value="__new">New group…</option>
       </select>
-      <TagEditor pageId={pageId} />
-      <Backlinks pageId={pageId} />
+      )}
+      {linksOn && <Backlinks pageId={pageId} />}
+      {phone && templatesOn && (
       <button
         className="btn ed-template"
+        aria-label="Save as template"
         title="Keep this page's layout and boxes as a template for new pages"
         onClick={async () => {
           const name = await ask({ title: 'Save as template', initial: title, okLabel: 'Save template', placeholder: 'Template name', text: 'New pages made from it are independent copies.' });
@@ -273,36 +406,153 @@ function EditorHeader({ pageId }: { pageId: string }) {
         }}
       >
         <Icon name="template" size={16} />
-        Save as template
+        <span className="ed-lbl">Save as template</span>
       </button>
+      )}
         </>
       )}
-      <button className="btn ed-outline" title="Headings, frames and links of this page" onClick={() => openNav('outline')}>
+      <span className="ed-sep" aria-hidden="true" />
+      {app !== 'sheet' && (
+      <button className="btn ed-outline" aria-label="Outline" title="Headings, frames and links of this page" onClick={() => openNav('outline')}>
         <Icon name="outline" size={16} />
-        Outline
+        <span className="ed-lbl">Outline</span>
       </button>
-      <button className="btn ed-history" onClick={() => setShowHistory(true)}>
+      )}
+      {phone && app !== 'doc' && app !== 'sheet' && app !== 'script' && spaceOn && (
+      <button className="btn ed-space" aria-label="3D view" title="See this page's boxes in 3D: place them nearer or further away" onClick={() => openNav('space')}>
+        <Icon name="graph" size={16} />
+        <span className="ed-lbl">3D</span>
+      </button>
+      )}
+      {phone && app !== 'doc' && app !== 'sheet' && app !== 'script' && (
+      <button
+        className="btn ed-size"
+        aria-label="Page size and layout"
+        title={sheet ? "Page size and layout: this page has edges. Change its size, make it infinite, tidy it." : "Page size and layout: this page has no edges. Give it a size, or tidy it."}
+        onClick={(e) => {
+          const landscape = !!sheet && sheet.w > sheet.h;
+          openMenu(e.currentTarget, [
+            { heading: 'Page size' },
+            { label: 'Portrait page', check: !!sheet && !landscape, action: () => setPageSize(pageId, 'portrait') },
+            { label: 'Landscape page', check: landscape, action: () => setPageSize(pageId, 'landscape') },
+            { label: 'Infinite page', check: !sheet, action: () => setPageSize(pageId, 'infinite') },
+            ...(sheet
+              ? [
+                  { separator: true as const },
+                  { label: 'Add room below', action: () => growPage(pageId, 'down') },
+                  { label: 'Add room to the right', action: () => growPage(pageId, 'right') },
+                ]
+              : []),
+            { separator: true as const },
+            { label: 'Tidy layout…', action: () => openTidy(pageId) },
+            ...(liveDrawing(useNotes.getState().pages[pageId]?.drawing)
+              ? [
+                  { separator: true as const },
+                  { heading: 'Drawing' },
+                  { label: 'In front of the boxes', check: !useNotes.getState().pages[pageId]?.drawing?.behind, action: () => setDrawingBehind(pageId, false) },
+                  { label: 'Behind all the boxes', check: !!useNotes.getState().pages[pageId]?.drawing?.behind, action: () => setDrawingBehind(pageId, true) },
+                ]
+              : []),
+          ]);
+        }}
+      >
+        <Icon name="pages" size={16} />
+        <span className="ed-lbl">{COARSE ? 'Page size' : 'Page'}</span>
+      </button>
+      )}
+      <button className="btn ed-history" aria-label="History" title="Earlier versions of this page" onClick={() => setShowHistory(true)}>
         <Icon name="history" size={16} />
-        History
+        <span className="ed-lbl">History</span>
       </button>
       {showHistory && <HistoryPanel pageId={pageId} onClose={() => setShowHistory(false)} />}
       {Object.entries(addons).filter(([, m]) => m.Panel).map(([id, m]) => (
-        <button key={id} className={'btn' + (openAddon === id ? ' on' : '')} aria-pressed={openAddon === id} onClick={() => openAddonPanel(openAddon === id ? null : (id as AddOnId))}>
+        <button key={id} className={'btn ed-addon' + (openAddon === id ? ' on' : '')} aria-pressed={openAddon === id} onClick={() => openAddonPanel(openAddon === id ? null : (id as AddOnId))}>
           <Icon name={m.panelIcon ?? 'puzzle'} size={16} />
           {m.panelLabel ?? id}
         </button>
       ))}
+      {!compact && (
+        <>
+          {canvasOn && app !== 'sheet' && (
+            <button className="btn ed-phoneonly" onClick={() => toggleFocusMode()}>
+              <Icon name="focus" size={16} />
+              Focus mode
+            </button>
+          )}
+          <button className="btn ed-phoneonly" onClick={() => openNav('switcher')}>
+            <Icon name="search" size={16} />
+            Search
+          </button>
+          <button className="btn ed-phoneonly" onClick={() => openNav('commands')}>
+            <Icon name="command" size={16} />
+            All actions
+          </button>
+        </>
+      )}
+      {phone && wsOn && wsCount > 1 && canArch && !template && (
+        <button
+          className="btn ed-archive ed-ws"
+          aria-label="Move or copy this page to another workspace"
+          title="Move or copy this page to another workspace"
+          onClick={(e) => openMenu(e.currentTarget, workspaceMoveItems([pageId], () => navigate({ name: 'library' })).slice(0, -1))}
+        >
+          <Icon name="workspace" size={16} />
+          <span className="ed-lbl">Workspace</span>
+        </button>
+      )}
+      {phone && archiveOn && canArch && !template && (
+        <button
+          className="btn ed-archive"
+          aria-label={archived ? 'Restore this page from the Archive' : 'Archive this page'}
+          title={archived ? 'Bring this page back into the library' : 'Put this page in the Archive: kept, but out of the library and search'}
+          onClick={() => {
+            if (archived) restorePage(pageId);
+            else if (archivePage(pageId)) navigate({ name: 'library' });
+          }}
+        >
+          <Icon name="archive" size={16} />
+          <span className="ed-lbl">{archived ? 'Restore' : 'Archive'}</span>
+        </button>
+      )}
       {!template && (
       <button
         className="btn ed-export"
+        aria-label="Export"
+        title="Export this page"
         onClick={(e) => openMenu(e.currentTarget, [{ heading: 'Export this page as' }, ...EXPORT_ITEMS(pageId)])}
       >
         <Icon name="export" size={16} />
-        Export
+        <span className="ed-lbl">Export</span>
       </button>
+      )}
+      {!phone && pageMenuHasItems && (
+        <button className="icon-btn ed-pagemenu" aria-haspopup="menu" aria-label="More for this page: template, 3D, size, workspace, archive" title="More for this page" onClick={(e) => pageMenu(e.currentTarget)}>
+          <Icon name="more" size={20} />
+        </button>
       )}
       <SaveStatus />
     </header>
+  );
+}
+
+/** The page's icon beside its title: click to choose or change it (an emoji). */
+function IconButton({ pageId }: { pageId: string }) {
+  const icon = useNotes((s) => s.pages[pageId]?.icon ?? null);
+  return (
+    <button className={'icon-btn ed-icon' + (icon ? ' has' : '')} aria-label={icon ? `Page icon ${icon}: change` : 'Add a page icon'} title={icon ? 'Change the page icon' : 'Add a page icon'} onClick={() => void choosePageIcon(pageId, icon)}>
+      {icon ? <span aria-hidden="true">{icon}</span> : <Icon name="sticky" size={18} />}
+      <span className="ed-lbl-more">{icon ? 'Page icon' : 'Add a page icon'}</span>
+    </button>
+  );
+}
+
+/** Star or un-star this page: starred pages are listed under Favorites in the library's sidebar. */
+function StarButton({ pageId }: { pageId: string }) {
+  const starred = useFavorites((s) => s.ids.includes(pageId));
+  return (
+    <button className={'icon-btn ed-star' + (starred ? ' on' : '')} aria-pressed={starred} aria-label={starred ? 'Remove from favorites' : 'Add to favorites'} title={starred ? 'Remove from favorites' : 'Add to favorites (shown in the sidebar)'} onClick={() => toggleStar(pageId)}>
+      <Icon name="star" size={18} />
+    </button>
   );
 }
 
@@ -318,82 +568,18 @@ function SaveStatus() {
   );
 }
 
-function TagEditor({ pageId }: { pageId: string }) {
-  const tags = useNotes((s) => s.pages[pageId]?.tags ?? []);
-  const pages = useNotes((s) => s.pages);
-  const [draft, setDraft] = useState('');
-  const inputRef = useRef<HTMLInputElement>(null);
-  const known = useMemo(() => {
-    const all = new Set<string>();
-    for (const p of libraryPages(pages)) p.tags.forEach((t) => all.add(t));
-    return [...all].sort();
-  }, [pages]);
-
-  const setTags = (next: string[]) =>
-    mutatePage(pageId, (p) => {
-      p.tags = next;
-    }, { history: 'none' });
-
-  const add = () => {
-    const t = normTag(draft);
-    setDraft('');
-    if (t && !tags.includes(t)) setTags([...tags, t]);
-  };
-
-  return (
-    <div className="tags-ed" onClick={() => inputRef.current?.focus()}>
-      {tags.map((t) => (
-        <span key={t} className="chip">
-          #{t}
-          <button className="chip-x" aria-label={`Remove tag ${t}`} onClick={() => setTags(tags.filter((x) => x !== t))}>
-            ×
-          </button>
-        </span>
-      ))}
-      <input
-        ref={inputRef}
-        className="tag-input"
-        list="known-tags"
-        placeholder={tags.length ? 'Add tag' : 'Add tags'}
-        aria-label="Add a tag"
-        value={draft}
-        onChange={(e) => {
-          const v = e.target.value;
-          // Picking a suggestion from the datalist arrives as a full value.
-          if (known.includes(v) && !(e.nativeEvent as InputEvent).inputType) {
-            setDraft('');
-            if (!tags.includes(v)) setTags([...tags, v]);
-          } else setDraft(v);
-        }}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ',') {
-            e.preventDefault();
-            add();
-          } else if (e.key === 'Backspace' && !draft && tags.length) {
-            setTags(tags.slice(0, -1));
-          }
-        }}
-        onBlur={add}
-      />
-      <datalist id="known-tags">
-        {known.filter((t) => !tags.includes(t)).map((t) => (
-          <option key={t} value={t} />
-        ))}
-      </datalist>
-    </div>
-  );
-}
-
 /* ---------------- Toolbars ---------------- */
 
-const TOOLS: { type: BlockType; label: string }[] = [
+/** The add tools that sit on the rail; the others are in its "More" menu. */
+const RAIL_DIRECT: AddKind[] = ['text', 'sticky', 'table', 'frame'];
+
+const TOOLS: { type: AddKind; label: string; feature?: FeatureId }[] = [
   { type: 'text', label: 'Text' },
-  { type: 'sticky', label: 'Sticky' },
-  { type: 'image', label: 'Image' },
-  { type: 'audio', label: 'Audio' },
-  { type: 'pdf', label: 'PDF' },
-  { type: 'checklist', label: 'List' },
-  { type: 'code', label: 'Code' },
+  { type: 'sticky', label: 'Note' },
+  { type: 'image', feature: 'media', label: 'Image' },
+  { type: 'audio', feature: 'media', label: 'Audio' },
+  { type: 'pdf', feature: 'media', label: 'PDF' },
+  { type: 'card', feature: 'cards', label: 'Card' },
   { type: 'table', label: 'Table' },
   { type: 'frame', label: 'Frame' },
 ];
@@ -441,9 +627,30 @@ function AddToolbar({ pageId }: { pageId: string }) {
     }
   };
 
-  const add = (type: BlockType) => {
+  /** Card: a new card (opened at once to give it a picture and a label) or one that already exists in the Cards gallery. */
+  const addCard = (anchor: HTMLElement) => {
     const api = canvasApi.current;
     if (!api) return;
+    const place = (cardId: string) => {
+      const id = addCardBox(pageId, cardId, api.visibleSpot(220, 220));
+      if (id) setSelected([id]);
+    };
+    const existing = cardsOf(useNotes.getState().pages).sort((a, b) => b.updated - a.updated);
+    const items: MenuItem[] = [{ label: 'New card', action: () => { const c = createCard(); place(c.id); openCard(c.id); } }];
+    if (existing.length) {
+      items.push({ separator: true }, { heading: existing.length > 12 ? 'Add an existing card (12 most recent)' : 'Add an existing card' });
+      for (const c of existing.slice(0, 12)) items.push({ label: cardLabel(c), action: () => place(c.id) });
+    }
+    openMenu(anchor, items);
+  };
+
+  const add = (type: AddKind, anchor?: HTMLElement) => {
+    const api = canvasApi.current;
+    if (!api) return;
+    if (type === 'card') {
+      if (anchor) addCard(anchor);
+      return;
+    }
     if (type === 'image') {
       fileRef.current?.click();
       return;
@@ -456,58 +663,104 @@ function AddToolbar({ pageId }: { pageId: string }) {
       pdfRef.current?.click();
       return;
     }
-    const spot = type === 'frame' ? api.visibleSpot(360, 240) : type === 'sticky' ? api.visibleSpot(STICKY_SIZE, STICKY_SIZE) : api.visibleSpot(type === 'code' ? 432 : 300, 80);
+    // The four tools on the rail add what their own options box says (kind, colour, size); anything else adds its plain default.
+    const railTool = type === 'text' || type === 'sticky' || type === 'table' || type === 'frame' ? type : null;
+    const kind: AddKind = railTool ? addKindFor(railTool) : type;
+    const spot = kind === 'frame' ? api.visibleSpot(360, 240) : kind === 'sticky' ? api.visibleSpot(STICKY_SIZE, STICKY_SIZE) : api.visibleSpot(300, 80);
     let id = '';
     flushSync(() => {
-      id = addBlock(pageId, type, spot);
-      if (type === 'text') freshText.add(id);
+      id = addBlock(pageId, kind, spot, railTool ? extraFor(railTool) : {});
+      if (kind === 'text') freshText.add(id);
       setSelected([id]);
     });
-    if (type !== 'frame') api.focusBlock(id);
+    if (railTool) chooseAdd(railTool, pageId, id);
+    if (kind !== 'frame') api.focusBlock(id);
   };
   const selectMode = useCanvas((s) => s.selectMode);
-  const drawing = useDraw((s) => s.open);
+  const drawTool = useDraw((s) => (s.open ? s.tool : 'select'));
+  const keys = usePrefs((s) => s.keymap);
+  const brush = useDraw((s) => s.brush);
+  const shape = useDraw((s) => s.shape);
+  const disabledFeatures = useFeatures((s) => s.disabled);
+  const draws = isFeatureOn(disabledFeatures, 'drawing');
+  const adds = TOOLS.filter((t) => !t.feature || isFeatureOn(disabledFeatures, t.feature));
+  // The things you add on the rail itself; the rest wait behind "More" so the rail stays short.
+  const direct = adds.filter((t) => RAIL_DIRECT.includes(t.type));
+  const more = adds.filter((t) => !RAIL_DIRECT.includes(t.type));
+  const openMore = (anchor: HTMLElement) =>
+    openMenu(anchor, [
+      ...more.map((t): MenuItem => ({ label: t.label === 'Image' ? 'Picture or video' : t.label, icon: t.type as IconName, action: () => add(t.type, anchor) })),
+      ...(canRecord() && isFeatureOn(disabledFeatures, 'media') && recSeconds === null ? [{ label: 'Record audio', icon: 'mic' as IconName, action: () => void toggleRecord() }] : []),
+    ]);
+  const hasMore = more.length > 0 || (canRecord() && isFeatureOn(disabledFeatures, 'media'));
+  const inHand = (ids: DrawToolId[]) => ids.includes(drawTool);
   return (
-    <div className="tools" role="toolbar" aria-label="Add to page">
+    <div className="tools rail" role="toolbar" aria-label="Tools">
+      <button className={'tool' + (drawTool === 'select' && !selectMode ? ' on' : '')} aria-pressed={drawTool === 'select' && !selectMode} title="Select, move and type in the boxes on the page" onClick={() => { setSelectMode(false); pickTool('select'); openAddTool('select'); }}>
+        <Icon name="pointer" />
+        Select
+      </button>
       <button
         className={'tool touch-only' + (selectMode ? ' on' : '')}
         aria-pressed={selectMode}
         title="Select several boxes"
-        onClick={() => setSelectMode(!selectMode)}
+        onClick={() => { pickTool('select'); setSelectMode(!selectMode); }}
       >
         <Icon name="select" />
-        Select
+        Several
       </button>
-      {TOOLS.map((t) => (
-        <button key={t.type} className="tool" title={`Add ${t.label.toLowerCase()}${t.type === 'sticky' ? ' (S)' : ''}`} onClick={() => add(t.type)}>
+      <span className="tool-sep" aria-hidden="true" />
+      {direct.map((t) => (
+        <button key={t.type} className="tool" title={t.type === 'text' ? `Add a text box (${keys.text})` : t.type === 'sticky' ? `Add a note, a small coloured sticky (${keys.sticky})` : `Add ${t.label.toLowerCase()}`} onClick={(e) => add(t.type, e.currentTarget)}>
           <Icon name={t.type} />
           {t.label}
         </button>
       ))}
-      {canRecord() && (
-        <button
-          className={'tool' + (recSeconds !== null ? ' on' : '')}
-          aria-pressed={recSeconds !== null}
-          title={recSeconds !== null ? 'Stop recording and add it to the page' : 'Record audio from the microphone'}
-          onClick={() => void toggleRecord()}
-        >
+      {recSeconds !== null && (
+        <button className="tool on" aria-pressed title="Stop recording and add it to the page" onClick={() => void toggleRecord()}>
           <Icon name="mic" />
-          {recSeconds !== null ? `Stop ${formatDuration(recSeconds)}` : 'Record'}
+          {`Stop ${formatDuration(recSeconds)}`}
         </button>
       )}
-      <button
-        className={'tool' + (drawing ? ' on' : '')}
-        aria-pressed={drawing}
-        title="Draw on the page, among the boxes"
-        onClick={toggleDraw}
-      >
-        <Icon name="draw" />
-        Draw
-      </button>
+      {hasMore && (
+        <button className="tool" aria-haspopup="menu" title="Picture, audio, PDF, card, recording" onClick={(e) => openMore(e.currentTarget)}>
+          <Icon name="more" />
+          More
+        </button>
+      )}
+      {draws && (
+        <>
+          <span className="tool-sep" aria-hidden="true" />
+          <button className={'tool' + (inHand(['pencil', 'pen', 'marker', 'highlighter']) ? ' on' : '')} aria-pressed={inHand(['pencil', 'pen', 'marker', 'highlighter'])} title={`Draw freehand: pencil, pen, marker, highlighter (${keys.draw})`} onClick={() => pickTool(brush)}>
+            <Icon name="draw" />
+            Draw
+          </button>
+          <button className={'tool' + (inHand(['rectangle', 'ellipse', 'diamond', 'line', 'arrow']) ? ' on' : '')} aria-pressed={inHand(['rectangle', 'ellipse', 'diamond', 'line', 'arrow'])} title={`Shapes, lines and arrows (${keys.rectangle} rectangle, ${keys.ellipse} circle, ${keys.arrow} arrow)`} onClick={() => pickTool(shape)}>
+            <Icon name="shapes" />
+            Shapes
+          </button>
+          <button className={'tool' + (drawTool === 'sticker' ? ' on' : '')} aria-pressed={drawTool === 'sticker'} title="Stickers to stamp on the page" onClick={() => pickTool('sticker')}>
+            <Icon name="smile" />
+            Stickers
+          </button>
+          <button className={'tool' + (drawTool === 'fill' ? ' on' : '')} aria-pressed={drawTool === 'fill'} title="Fill shapes with colour" onClick={() => pickTool('fill')}>
+            <Icon name="bucket" />
+            Fill
+          </button>
+          <button className={'tool' + (drawTool === 'eraser' ? ' on' : '')} aria-pressed={drawTool === 'eraser'} title={`Rub out what you drew (${keys.eraser})`} onClick={() => pickTool('eraser')}>
+            <Icon name="eraser" />
+            Erase
+          </button>
+          <button className={'tool' + (drawTool === 'pick' ? ' on' : '')} aria-pressed={drawTool === 'pick'} title="Select what you drew, to move it or change its colour and size" onClick={() => pickTool('pick')}>
+            <Icon name="move" />
+            Adjust
+          </button>
+        </>
+      )}
       <input
         ref={fileRef}
         type="file"
-        accept="image/*"
+        accept="image/*,video/mp4,video/webm,video/quicktime,video/ogg"
         multiple
         className="sr"
         tabIndex={-1}
@@ -558,7 +811,25 @@ function ZoomControls() {
       <button className="icon-btn" aria-label="Zoom out" onClick={() => canvasApi.current?.zoomTo(zoom / 1.2)}>
         <Icon name="minus" size={16} />
       </button>
-      <button className="val" title="Reset to 100%" onClick={() => canvasApi.current?.zoomTo(1)}>
+      <button
+        className="val"
+        title="Zoom options"
+        aria-haspopup="menu"
+        onClick={(e) =>
+          openMenu(e.currentTarget, [
+            { heading: 'Zoom' },
+            { label: `Zoom to fit  (${MOD_LABEL}+1)`, action: () => canvasApi.current?.fit() },
+            { label: 'Zoom to selection  (Shift+2)', action: () => canvasApi.current?.fitSelection() },
+            { separator: true },
+            { label: '50%', check: Math.abs(zoom - 0.5) < 0.005, action: () => canvasApi.current?.zoomTo(0.5) },
+            { label: `100%  (${MOD_LABEL}+0)`, check: Math.abs(zoom - 1) < 0.005, action: () => canvasApi.current?.zoomTo(1) },
+            { label: '200%', check: Math.abs(zoom - 2) < 0.005, action: () => canvasApi.current?.zoomTo(2) },
+            { separator: true },
+            { label: `Hand tool  (${usePrefs.getState().keymap.hand})`, check: useCanvas.getState().hand, action: () => setHand(!useCanvas.getState().hand) },
+            { label: `Show the map  (${usePrefs.getState().keymap.minimap})`, check: usePrefs.getState().minimap, action: () => setMinimap(!usePrefs.getState().minimap, getStorage()) },
+          ])
+        }
+      >
         {Math.round(zoom * 100)}%
       </button>
       <button className="icon-btn" aria-label="Zoom in" onClick={() => canvasApi.current?.zoomTo(zoom * 1.2)}>
@@ -568,13 +839,16 @@ function ZoomControls() {
   );
 }
 
-function FormatBar() {
+/** `insert`: show the "＋ Insert" button on a touch screen (only where the "/" menu is mounted: free canvas pages, not documents). */
+export function FormatBar({ pageId, insert = false }: { pageId: string; insert?: boolean }) {
   const editor = useCanvas((s) => s.activeEditor);
   if (!editor || editor.isDestroyed) return null;
-  return <FormatButtons editor={editor} />;
+  return <FormatButtons editor={editor} pageId={pageId} insert={insert} />;
 }
 
-function FormatButtons({ editor }: { editor: TipTapEditor }) {
+function FormatButtons({ editor, pageId, insert: canInsert }: { editor: TipTapEditor; pageId: string; insert: boolean }) {
+  const canvasOn = useFeature('canvas');
+  const addons = useAddons((s) => s.loaded);
   const st = useEditorState({
     editor,
     selector: ({ editor: e }) => ({
@@ -586,6 +860,7 @@ function FormatButtons({ editor }: { editor: TipTapEditor }) {
       h2: e.isActive('heading', { level: 2 }),
       bullet: e.isActive('bulletList'),
       ordered: e.isActive('orderedList'),
+      todo: e.isActive('taskList'),
       quote: e.isActive('blockquote'),
       code: e.isActive('code'),
       link: e.isActive('link'),
@@ -606,6 +881,17 @@ function FormatButtons({ editor }: { editor: TipTapEditor }) {
       {content}
     </button>
   );
+  /** The "/" menu without a keyboard: in an empty box the choice takes its place, in one with words it turns the box into another kind. */
+  const insertMenu = () => {
+    const el = editor.view.dom as HTMLElement;
+    const id = el.closest<HTMLElement>('[data-id]')?.dataset.id;
+    const blk = useNotes.getState().pages[pageId]?.blocks.find((x) => x.id === id);
+    if (!id || !blk || blk.type !== 'note' || blk.style === 'code') return;
+    const empty = !editor.getText().trim();
+    if (!empty && blk.locked) return;
+    const r = el.getBoundingClientRect();
+    openSlash({ pageId, screen: { x: r.left, y: r.bottom + 6 }, world: { x: blk.x, y: blk.y }, focus: (i) => canvasApi.current?.focusBlock(i), ...(empty ? { replace: id } : { turn: id }) });
+  };
   const editLink = async () => {
     const prev = editor.getAttributes('link').href as string | undefined;
     const url = await ask({ title: prev ? 'Edit link' : 'Add link', initial: prev ?? 'https://', okLabel: 'Apply', text: 'Leave empty to remove the link.' });
@@ -616,6 +902,8 @@ function FormatButtons({ editor }: { editor: TipTapEditor }) {
   // A sticky's editor only has some of these; buttons for missing ones are left out.
   const has = (name: string) => !!(editor.schema.marks[name] || editor.schema.nodes[name]);
   const sections = [
+    // On a touch screen, the way out of typing: the keyboard closes and the box's own buttons (colour, delete…) come back.
+    COARSE ? [b('Done typing: show this box’s buttons', <Icon name="done" size={19} />, false, () => { editor.commands.blur(); }, { fontWeight: 650 })] : [],
     [
       has('bold') && b('Bold', 'B', st.bold, () => chain().toggleBold().run()),
       has('italic') && b('Italic', 'I', st.italic, () => chain().toggleItalic().run(), { fontStyle: 'italic' }),
@@ -626,16 +914,19 @@ function FormatButtons({ editor }: { editor: TipTapEditor }) {
     [
       has('heading') && b('Heading', 'H1', st.h1, () => chain().toggleHeading({ level: 1 }).run()),
       has('heading') && b('Subheading', 'H2', st.h2, () => chain().toggleHeading({ level: 2 }).run()),
-      has('blockquote') && b('Quote', '❝', st.quote, () => chain().toggleBlockquote().run()),
+      has('blockquote') && b('Quote', COARSE ? <Icon name="quote" size={18} /> : '❝', st.quote, () => chain().toggleBlockquote().run()),
     ],
     [
-      has('bulletList') && b('Bulleted list', '• List', st.bullet, () => chain().toggleBulletList().run()),
-      has('orderedList') && b('Numbered list', '1. List', st.ordered, () => chain().toggleOrderedList().run()),
+      has('bulletList') && b('Bulleted list', COARSE ? <Icon name="bullets" size={18} /> : '• List', st.bullet, () => chain().toggleBulletList().run()),
+      has('taskList') && b('To-do list: tick boxes', COARSE ? <Icon name="checklist" size={18} /> : '☑ To-do', st.todo, () => chain().toggleTaskList().run()),
+      has('orderedList') && b('Numbered list', COARSE ? <Icon name="numbers" size={18} /> : '1. List', st.ordered, () => chain().toggleOrderedList().run()),
     ],
     [
       has('link') && b('Link', <Icon name="link" size={16} />, st.link, () => void editLink()),
-      b('Clear formatting', 'Clear', false, () => chain().unsetAllMarks().clearNodes().run(), { fontWeight: 500 }),
+      b('Clear formatting', COARSE ? <Icon name="eraser" size={18} /> : 'Clear', false, () => chain().unsetAllMarks().clearNodes().run(), { fontWeight: 500 }),
     ],
+    // No "/" key on a touch screen: a button opens the same menu.
+    COARSE && canInsert && canvasOn ? [b('Insert or turn into…', <Icon name="insert" size={19} />, false, insertMenu, { fontWeight: 600 })] : [],
   ].map((items) => items.filter(Boolean)).filter((items) => items.length);
   return (
     <div className="fmt" role="toolbar" aria-label="Text formatting">
@@ -643,6 +934,12 @@ function FormatButtons({ editor }: { editor: TipTapEditor }) {
         <Fragment key={i}>
           {i > 0 && <span className="sep" />}
           {items}
+        </Fragment>
+      ))}
+      {Object.entries(addons).map(([id, m]) => m.FormatTool && (
+        <Fragment key={id}>
+          <span className="sep" />
+          <m.FormatTool editor={editor} />
         </Fragment>
       ))}
     </div>

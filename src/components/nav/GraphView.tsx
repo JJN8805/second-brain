@@ -1,70 +1,113 @@
-import { useEffect, useMemo } from 'react';
+import { COARSE } from '../../lib/touch';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { closeNav } from '../../store/nav';
 import { useNotes } from '../../store/notes';
-import { layoutGraph, linkGraph } from '../../lib/links';
-import { navigate } from '../../lib/route';
+import { useGraphPrefs, setGraphPrefs } from '../../store/graphPrefs';
+import { boxLabel } from '../../lib/boxLinks';
+import { buildScene, type SceneEdge } from '../../lib/scene3d';
+import { flatten, type TNode } from '../../lib/tree3d';
+import { currentRoute, navigate } from '../../lib/route';
+import { openCard } from '../../store/cardView';
+import { followLink } from '../../store/boxLinks';
+import { GraphSettings } from './graph/GraphSettings';
+import { Scene3D } from './graph/Scene3D';
 
-const W = 760;
-const H = 520;
+/** A scene id (`p:abc`, `c:abc`) as the page or card id links use. */
+const rawId = (id: string) => (id.startsWith('p:') || id.startsWith('c:') ? id.slice(2) : id);
 
-/** Every page as a dot and every [[link]] as a line. Bigger dots have more links. Click a dot to open that page. */
+/**
+ * The graph view, in the spirit of Obsidian's but in 3D and with the hierarchy built in: one picture of pages, cards, groups and
+ * headings. **Network** lays them out with live forces (drag a dot, tune the forces); **Hierarchy** stacks them as library → groups → pages
+ * → headings. Both share the filters, search, colours, links and the list of notes beside the picture.
+ */
 export function GraphView() {
   const pages = useNotes((s) => s.pages);
-  const { graph, pos } = useMemo(() => {
-    const g = linkGraph(pages);
-    return { graph: g, pos: layoutGraph(g, W, H) };
-  }, [pages]);
+  const groups = useNotes((s) => s.groups);
+  const prefs = useGraphPrefs();
+  const here = useMemo(() => {
+    const r = currentRoute();
+    return r.name === 'page' ? r.id : null;
+  }, []);
+  const [query, setQuery] = useState('');
+  const [groupId, setGroupId] = useState('');
+  const [depth, setDepth] = useState<0 | 1 | 2 | 3>(0);
+  const [edge, setEdge] = useState<SceneEdge | null>(null);
+  const search = useRef<HTMLInputElement>(null);
+
+  const scene = useMemo(
+    () => buildScene(pages, groups, { cards: prefs.cards, boxes: prefs.boxes, text: prefs.text, orphans: prefs.orphans, headings: prefs.headings, groupId: groupId || null, here, depth }),
+    [pages, groups, prefs.cards, prefs.boxes, prefs.text, prefs.orphans, prefs.headings, groupId, here, depth],
+  );
+  const labels = useMemo(() => new Map(flatten(scene.tree).map((n) => [n.id, n.label])), [scene]);
+  const count = useMemo(() => flatten(scene.tree).filter((n) => n.kind === 'page' || n.kind === 'card').length, [scene]);
+
   useEffect(() => {
+    search.current?.focus();
     const key = (e: KeyboardEvent) => e.key === 'Escape' && closeNav();
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
   }, []);
 
+  const open = (n: TNode) => {
+    closeNav();
+    if (n.kind === 'card' && n.pageId) openCard(n.pageId);
+    else if (n.kind === 'page' && n.pageId) navigate({ name: 'page', id: n.pageId });
+    else if (n.kind === 'heading' && n.pageId) void followLink({ page: n.pageId, block: n.blockId });
+  };
+  const openPage = (pageId: string, blockId?: string) => {
+    closeNav();
+    void followLink({ page: pageId, block: blockId });
+  };
+  const title = (id: string) => labels.get(id) ?? 'Missing';
+  const sources = (e: SceneEdge) =>
+    (e.via ?? []).map((v) => {
+      const from = pages[rawId(e.from)]?.blocks.find((b) => b.id === v.fromBlock);
+      const to = v.toBlock ? pages[rawId(e.to)]?.blocks.find((b) => b.id === v.toBlock) : null;
+      return { fromLabel: from ? boxLabel(from) : 'a box', toLabel: to ? boxLabel(to) : 'the whole page', v };
+    });
+  const tree = prefs.layout === 'tree';
+
   return (
     <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && closeNav()}>
       <div className="dialog graphview" role="dialog" aria-label="Graph view">
-        <h2>Graph view</h2>
-        {graph.nodes.length === 0 ? (
-          <p>No pages yet.</p>
-        ) : graph.edges.length === 0 ? (
-          <p>No links yet. Type <code>[[Page title]]</code> in a text box to link two pages.</p>
-        ) : null}
-        <svg viewBox={`0 0 ${W} ${H}`} className="graph-svg" role="img" aria-label="Pages and the links between them">
-          {graph.edges.map((e) => {
-            const a = pos.get(e.from)!;
-            const b = pos.get(e.to)!;
-            return <line key={e.from + e.to} x1={a.x} y1={a.y} x2={b.x} y2={b.y} className="graph-edge" />;
-          })}
-          {graph.nodes.map((n) => {
-            const p = pos.get(n.id)!;
-            return (
-              <g
-                key={n.id}
-                className="graph-node"
-                tabIndex={0}
-                role="link"
-                aria-label={n.title}
-                onClick={() => {
-                  closeNav();
-                  navigate({ name: 'page', id: n.id });
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    closeNav();
-                    navigate({ name: 'page', id: n.id });
-                  }
-                }}
-              >
-                <circle cx={p.x} cy={p.y} r={5 + Math.min(n.links, 8)} />
-                <text x={p.x} y={p.y + 20 + Math.min(n.links, 8)} textAnchor="middle">
-                  {n.title.length > 22 ? n.title.slice(0, 21) + '…' : n.title}
-                </text>
-              </g>
-            );
-          })}
-        </svg>
-        <div className="dialog-actions">
-          <button className="btn" onClick={closeNav}>Close</button>
+        <header className="graph-head">
+          <div className="graph-tabs" role="group" aria-label="Layout">
+            <button aria-pressed={!tree} className={!tree ? 'on' : ''} onClick={() => setGraphPrefs({ layout: 'network' })}>Network</button>
+            <button aria-pressed={tree} className={tree ? 'on' : ''} onClick={() => setGraphPrefs({ layout: 'tree' })}>Hierarchy</button>
+          </div>
+          <div className="graph-tools">
+            <input ref={search} className="field" type="search" placeholder="Find a page, group or card" aria-label="Find in the graph" value={query} onChange={(e) => setQuery(e.target.value)} />
+          </div>
+          <button className="btn small" aria-pressed={prefs.panelOpen} onClick={() => setGraphPrefs({ panelOpen: !prefs.panelOpen })}>{prefs.panelOpen ? 'Hide settings' : 'Settings'}</button>
+          <button className="btn small" onClick={closeNav}>Close</button>
+        </header>
+        <div className={`graph-body${prefs.panelOpen ? '' : ' no-panel'}`}>
+          {prefs.panelOpen && <GraphSettings prefs={prefs} groups={groups} groupId={groupId} setGroupId={setGroupId} hasHere={!!here} depth={depth} setDepth={setDepth} />}
+          <div className="graph-main">
+            {count === 0 ? (
+              <p className="graph-empty">Nothing to show with these filters.</p>
+            ) : scene.edges.length === 0 ? (
+              <p className="graph-empty">No links yet. Use a box’s link button (or {COARSE ? 'long-press' : 'right-click'} → Links…), or type <code>[[Page title]]</code> in a note.</p>
+            ) : null}
+            <Scene3D tree={scene.tree} edges={scene.edges} groups={groups} prefs={prefs} here={here} query={query} onOpen={open} onEdge={setEdge} selectedEdge={edge} />
+            {edge && (
+              <div className="graph-edge-info" role="status">
+                <strong>{title(edge.from)}</strong> → <strong>{title(edge.to)}</strong>
+                {edge.kind === 'text' && !edge.via?.length && <span> — written as [[{title(edge.to)}]] in text</span>}
+                <ul>
+                  {sources(edge).map((s, i) => (
+                    <li key={i}>
+                      <button className="btn small" onClick={() => openPage(rawId(edge.from), s.v.fromBlock ?? undefined)}>{s.fromLabel}</button>
+                      {' → '}
+                      <button className="btn small" onClick={() => openPage(rawId(edge.to), s.v.toBlock ?? undefined)}>{s.toLabel}</button>
+                    </li>
+                  ))}
+                </ul>
+                <button className="btn small" onClick={() => setEdge(null)}>Close</button>
+              </div>
+            )}
+            <p className="graph-key">{count} notes · ● page ■ group or library ▢ card · solid line = box link, dashed = [[text]] link, grey = belongs to</p>
+          </div>
         </div>
       </div>
     </div>

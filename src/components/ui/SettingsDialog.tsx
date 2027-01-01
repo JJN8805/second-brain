@@ -1,3 +1,4 @@
+import { COARSE } from '../../lib/touch';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon, type IconName } from './Icon';
 import { chooseDailyTemplate, getStorage, refreshFromDisk, useNotes } from '../../store/notes';
@@ -7,6 +8,7 @@ import {
   setProfileName,
   setCustomTheme,
   setPalette,
+  setKeymap,
   setSnap,
   setTheme,
   setTrashDays,
@@ -16,20 +18,29 @@ import { closeSettings, useSettingsUi } from '../../store/settingsUi';
 import { resolveDailyTemplate, templatesOf } from '../../lib/pages';
 import { MAX_NAME, PROFILE_COLORS, TRASH_CHOICES, type Theme } from '../../lib/settings';
 import { buildBackup, parseBackup, restoreBackup } from '../../lib/backup';
+import { backupToZip, isZip, zipToBackup } from '../../lib/archiveZip';
+import { archiveFolder, autoArchiveAvailable, loadAutoState, runAutoArchive, saveAutoConfig, type AutoState } from '../../store/autoArchive';
+import type { AutoArchive } from '../../lib/autoArchive';
+import { chooseMirrorFolder, lastMirror, mirrorAvailable, mirrorFolder, runMirror, stopMirror } from '../../store/mirror';
 import { decryptBackupText, encryptBackupText, isEncryptedBackup } from '../../lib/backupCrypto';
-import { saveBytes } from '../../export/export';
+import { exportWorkspaceMarkdown, saveBytes } from '../../export/export';
+import { CommandKeysEditor } from './CommandKeys';
 import { openSyncPanel, useSync } from '../../sync/controller';
 import { ask, confirmDanger, toast } from '../../store/ui';
 import { Avatar } from './Avatar';
 import { Section, Switch } from './SettingsParts';
+import { GeneralTab } from './GeneralTab';
 import { DesktopTab } from './SettingsDesktop';
 import { AddonsTab } from './SettingsAddons';
+import { FeaturesTab } from './FeaturesTab';
+import { useFeature } from '../../store/features';
+import { useWorkspaceList, workspaceName } from '../../store/workspaces';
 import { CUSTOM_PALETTE, DEFAULT_CUSTOM, DEFAULT_PALETTE, isReadable, PRESETS, type ThemeColors } from '../../lib/themes';
-import { version } from '../../../package.json';
+import { usePhone } from './usePhone';
 
-const TABS = ['Profile', 'Appearance', 'Editor', 'Sync', 'Desktop', 'Add-ons', 'Data', 'About'] as const;
+const TABS = ['General', 'Profile', 'Appearance', 'Editor', 'Features', 'Sync', 'Desktop', 'Add-ons', 'Data', 'About'] as const;
 type Tab = (typeof TABS)[number];
-const TAB_ICONS: Record<Tab, IconName> = { Profile: 'user', Appearance: 'palette', Editor: 'edit', Sync: 'sync', Desktop: 'monitor', 'Add-ons': 'puzzle', Data: 'database', About: 'info' };
+const TAB_ICONS: Record<Tab, IconName> = { General: 'settings', Profile: 'user', Appearance: 'palette', Editor: 'edit', Features: 'check', Sync: 'sync', Desktop: 'monitor', 'Add-ons': 'puzzle', Data: 'database', About: 'info' };
 
 export function SettingsDialog() {
   const open = useSettingsUi((s) => s.open);
@@ -37,7 +48,10 @@ export function SettingsDialog() {
 }
 
 function Dialog() {
-  const [tab, setTab] = useState<Tab>('Profile');
+  const [tab, setTab] = useState<Tab>('General');
+  const syncOn = useFeature('sync');
+  const widgetsOn = useFeature('widgets');
+  const phone = usePhone(); // the Desktop tab is about the laptop's widgets: nothing to set on a phone
   const closeRef = useRef<HTMLButtonElement>(null);
   const prevFocus = useRef<Element | null>(document.activeElement);
 
@@ -63,7 +77,7 @@ function Dialog() {
       <div className="dialog settings" role="dialog" aria-modal="true" aria-label="Settings">
         <h2>Settings</h2>
         <div className="set-tabs" role="tablist" aria-label="Settings sections">
-          {TABS.map((t) => (
+          {TABS.filter((t) => (t !== 'Sync' || syncOn) && (t !== 'Desktop' || (widgetsOn && !phone))).map((t) => (
             <button key={t} role="tab" aria-selected={tab === t} className={'set-tab' + (tab === t ? ' on' : '')} onClick={() => setTab(t)}>
               <Icon name={TAB_ICONS[t]} size={15} />
               {t}
@@ -71,9 +85,11 @@ function Dialog() {
           ))}
         </div>
         <div className="set-body" role="tabpanel" aria-label={tab}>
+          {tab === 'General' && <GeneralTab />}
           {tab === 'Profile' && <ProfileTab />}
           {tab === 'Appearance' && <AppearanceTab />}
           {tab === 'Editor' && <EditorTab />}
+          {tab === 'Features' && <FeaturesTab />}
           {tab === 'Sync' && <SyncTab />}
           {tab === 'Desktop' && <DesktopTab />}
           {tab === 'Add-ons' && <AddonsTab />}
@@ -133,7 +149,7 @@ function ProfileTab() {
           ))}
         </div>
         <p>
-          This is a local profile: it lives on this device only and is never sent anywhere, since Canvas Notes has no accounts. Your name shows at the top of the sidebar.
+          This is a local profile: it lives on this device only and is never sent anywhere, since Second Brain has no accounts. Your name shows at the top of the sidebar.
         </p>
       </Section>
     </>
@@ -257,11 +273,11 @@ function EditorTab() {
     <>
       <Section title="Canvas">
         <Switch label="Snap to other boxes and the grid" on={snap} onChange={(on) => setSnap(on, getStorage())} />
-        <p>While you drag or resize, edges line up with nearby boxes. Hold Alt to move freely for one drag, whatever this says.</p>
+        <p>While you drag or resize, edges line up with nearby boxes.{COARSE ? '' : ' Hold Alt to move freely for one drag, whatever this says.'}</p>
       </Section>
-      <Section title="Daily page">
+      <Section title="Journal">
         <label className="set-row">
-          <span>Start each new daily page from</span>
+          <span>Start each new journal page from</span>
           <select className="field" value={current} onChange={(e) => chooseDailyTemplate(e.target.value)}>
             <option value="none">Blank page</option>
             {templates.map((t) => (
@@ -271,7 +287,7 @@ function EditorTab() {
             ))}
           </select>
         </label>
-        <p>A daily page is only created when you open that day, never in the background.</p>
+        <p>A journal page is only created when you open or start that day, never in the background.</p>
       </Section>
     </>
   );
@@ -319,9 +335,94 @@ function SyncTab() {
 
 /* ---------------- Data ---------------- */
 
+/** The automatic archive file: a dated .zip made for you, daily or weekly, the newest few kept in the app's folder. */
+function AutoArchiveSection() {
+  const [state, setState] = useState<AutoState | null>(null);
+  const [folder, setFolder] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    void loadAutoState().then(setState);
+    void archiveFolder().then(setFolder).catch(() => {});
+  }, []);
+  if (!state) return null;
+  const change = async (cfg: AutoArchive) => {
+    await saveAutoConfig(cfg);
+    setState({ ...state, cfg });
+  };
+  const when = state.last ? new Date(state.last).toLocaleString() : 'never';
+  return (
+    <Section title="Automatic archive">
+      <p>Keeps a dated archive file of everything (pages, pictures, GIFs, videos, audio and PDFs) in a folder on this computer, so there is always a recent copy to go back to. The newest few are kept; older ones are removed. Last one: {when}.</p>
+      <label className="set-row">
+        <span>Make an archive</span>
+        <select className="field" value={state.cfg.mode} onChange={(e) => void change({ ...state.cfg, mode: e.target.value as AutoArchive['mode'] })}>
+          <option value="off">Never</option>
+          <option value="daily">Every day</option>
+          <option value="weekly">Every week</option>
+        </select>
+      </label>
+      <label className="set-row">
+        <span>Keep the newest</span>
+        <select className="field" value={state.cfg.keep} onChange={(e) => void change({ ...state.cfg, keep: Number(e.target.value) })}>
+          {[1, 2, 4, 7, 14, 30].map((n) => (
+            <option key={n} value={n}>{n} archive{n === 1 ? '' : 's'}</option>
+          ))}
+        </select>
+      </label>
+      <div className="row start">
+        <button
+          className="btn"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            const name = await runAutoArchive(true);
+            setBusy(false);
+            if (name) {
+              toast(`Saved ${name}`);
+              setState(await loadAutoState());
+            }
+          }}
+        >
+          Make one now
+        </button>
+      </div>
+      {folder && <p className="muted">Folder: {folder}</p>}
+    </Section>
+  );
+}
+
+/** The Markdown mirror: a folder on this computer that always holds your pages as .md files (one way: the app writes, nothing is read back). */
+function MirrorSection() {
+  const [folder, setFolder] = useState<string | null>(null);
+  const [last, setLast] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const refresh = async () => {
+    setFolder(await mirrorFolder().catch(() => null));
+    setLast(await lastMirror());
+  };
+  useEffect(() => void refresh(), []);
+  return (
+    <Section title="Markdown copy">
+      <p>Keeps every page of every workspace as a Markdown file, with its pictures, in a folder you choose, so other programs (a text editor, a notes viewer, a backup tool) can read your notes. It updates itself every few minutes. It only goes one way: change a note here, not in the folder, because files in the folder are overwritten.</p>
+      {folder ? <p className="muted">Folder: {folder}{last ? ` · last update ${new Date(last).toLocaleString()}` : ''}</p> : <p className="muted">No folder chosen.</p>}
+      <div className="row start">
+        <button className="btn" onClick={async () => { await chooseMirrorFolder(); await refresh(); }}>{folder ? 'Change folder…' : 'Choose a folder…'}</button>
+        {folder && (
+          <>
+            <button className="btn" disabled={busy} onClick={async () => { setBusy(true); await runMirror(true); setBusy(false); await refresh(); }}>Update now</button>
+            <button className="btn" onClick={async () => { await stopMirror(); await refresh(); }}>Stop</button>
+          </>
+        )}
+      </div>
+    </Section>
+  );
+}
+
 function DataTab() {
   const trashDays = usePrefs((s) => s.trashDays);
   const fileRef = useRef<HTMLInputElement>(null);
+  const wsOn = useFeature('workspaces');
+  const wsCount = useWorkspaceList().length;
   const [busy, setBusy] = useState(false);
 
   async function exportAll(encrypted: boolean) {
@@ -350,7 +451,7 @@ function DataTab() {
       const text = encrypted ? await encryptBackupText(json, passphrase) : json;
       const bytes = new TextEncoder().encode(text) as Uint8Array<ArrayBuffer>;
       const day = new Date().toISOString().slice(0, 10);
-      const saved = await saveBytes(`canvas-notes-backup-${day}${encrypted ? '-encrypted' : ''}`, 'json', bytes);
+      const saved = await saveBytes(`second-brain-backup-${day}${encrypted ? '-encrypted' : ''}`, 'json', bytes);
       if (saved) toast(`Saved ${backup.pages.length} page${backup.pages.length === 1 ? '' : 's'} to ${saved}`);
     } catch (e) {
       toast(`The backup couldn’t be saved: ${e instanceof Error ? e.message : e}`);
@@ -359,16 +460,39 @@ function DataTab() {
     }
   }
 
+  /** One .zip with the pages and every picture, GIF, video, audio clip and PDF as normal files: for keeping, not for the app only. */
+  async function exportZip(onlyOpenWorkspace = false) {
+    setBusy(true);
+    try {
+      const open = useNotes.getState().workspace ?? '';
+      const backup = await buildBackup(getStorage(), Date.now(), onlyOpenWorkspace ? { workspace: open } : {});
+      const day = new Date().toISOString().slice(0, 10);
+      const label = onlyOpenWorkspace ? `-${workspaceName(open).replace(/[^A-Za-z0-9_-]+/g, '-').toLowerCase()}` : '';
+      const saved = await saveBytes(`second-brain-archive${label}-${day}`, 'zip', backupToZip(backup));
+      if (saved) toast(`Saved ${backup.pages.length} page${backup.pages.length === 1 ? '' : 's'} and ${backup.images.length} file${backup.images.length === 1 ? '' : 's'} to ${saved}`);
+    } catch (e) {
+      toast(`The archive couldn’t be saved: ${e instanceof Error ? e.message : e}`);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function importFile(file: File) {
     setBusy(true);
     try {
-      let text = await file.text();
-      if (isEncryptedBackup(text)) {
-        const passphrase = await ask({ title: 'This backup is encrypted', text: 'Enter the passphrase you chose when you made it.', placeholder: 'Passphrase', okLabel: 'Open', secret: true });
-        if (passphrase === null) return;
-        text = await decryptBackupText(text, passphrase);
+      const head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
+      let backup;
+      if (isZip(head)) {
+        backup = zipToBackup(new Uint8Array(await file.arrayBuffer())); // an archive file
+      } else {
+        let text = await file.text();
+        if (isEncryptedBackup(text)) {
+          const passphrase = await ask({ title: 'This backup is encrypted', text: 'Enter the passphrase you chose when you made it.', placeholder: 'Passphrase', okLabel: 'Open', secret: true });
+          if (passphrase === null) return;
+          text = await decryptBackupText(text, passphrase);
+        }
+        backup = parseBackup(text);
       }
-      const backup = parseBackup(text);
       const ok = await confirmDanger(
         'Restore from backup?',
         `This adds ${backup.pages.length} page${backup.pages.length === 1 ? '' : 's'} from the backup. Pages you already have are left as they are.`,
@@ -396,17 +520,45 @@ function DataTab() {
         <p>Save every page, group and picture to one file you keep wherever you like, and add them back later or on another computer. An encrypted backup is locked with a passphrase you choose; without it the file can’t be opened by anyone. The passphrase is not stored, so keep it safe. (Your notes on this computer are not encrypted by the app; use your system’s disk encryption for that.)</p>
         <div className="row start">
           <button className="btn" disabled={busy} onClick={() => void exportAll(false)}>
+            <Icon name="download" size={16} />
             Back up all notes…
           </button>
           <button className="btn" disabled={busy} title="Locks the file with a passphrase you choose" onClick={() => void exportAll(true)}>
+            <Icon name="lock" size={16} />
             Encrypted backup…
           </button>
-          <button className="btn" disabled={busy} onClick={() => fileRef.current?.click()}>
-            Restore from backup…
+          <button className="btn" disabled={busy} title="One .zip with your pages and every picture, video and audio clip as normal files" onClick={() => void exportZip()}>
+            <Icon name="archive" size={16} />
+            Archive file (.zip)…
           </button>
-          <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={(e) => e.target.files?.[0] && void importFile(e.target.files[0])} />
+          {wsOn && wsCount > 1 && (
+            <button className="btn" disabled={busy} title="Only the open workspace: its pages, groups, cards and files. Restoring it elsewhere brings the workspace back" onClick={() => void exportZip(true)}>
+              <Icon name="workspace" size={16} />
+              This workspace only (.zip)…
+            </button>
+          )}
+          {wsOn && (
+            <button className="btn" disabled={busy} title="Every page of the open workspace as Markdown files, with their pictures, in one .zip: to read or publish anywhere" onClick={() => void exportWorkspaceMarkdown(workspaceName(useNotes.getState().workspace ?? ''))}>
+              <Icon name="text" size={16} />
+              This workspace as Markdown (.zip)…
+            </button>
+          )}
+          {wsOn && (
+            <button className="btn" disabled={busy} title="A small website of the open workspace: one web page per page, with an index and the pictures, ready to put on any web host. Nothing is uploaded." onClick={() => void exportWorkspaceMarkdown(workspaceName(useNotes.getState().workspace ?? ''), 'site')}>
+              <Icon name="graph" size={16} />
+              This workspace as a website (.zip)…
+            </button>
+          )}
+          <button className="btn" disabled={busy} onClick={() => fileRef.current?.click()}>
+            <Icon name="undo" size={16} />
+            Restore from backup or archive…
+          </button>
+          <input ref={fileRef} type="file" accept=".json,.zip,application/json,application/zip" hidden onChange={(e) => e.target.files?.[0] && void importFile(e.target.files[0])} />
         </div>
       </Section>
+      {autoArchiveAvailable() && <AutoArchiveSection />}
+      {mirrorAvailable() && <MirrorSection />}
+      <StorageSection />
       <Section title="Trash">
         <label className="set-row">
           <span>Empty deleted pages after</span>
@@ -424,47 +576,182 @@ function DataTab() {
   );
 }
 
+/* ---------------- Storage ---------------- */
+
+/** How much room the notes take and how much of it is shared instead of copied. Pictures and page history keep each distinct thing once. */
+function StorageSection() {
+  const [report, setReport] = useState<StorageReport | null>(null);
+  const [busy, setBusy] = useState(false);
+  const refresh = () => getStorage().report().then(setReport, () => setReport(null));
+  useEffect(() => {
+    void refresh();
+  }, []);
+
+  async function tidy() {
+    setBusy(true);
+    try {
+      const r = await getStorage().tidy();
+      await refresh();
+      toast(
+        r.filesMerged || r.versionsConverted
+          ? `Tidied: ${r.filesMerged ? `${r.filesMerged} duplicate file${r.filesMerged === 1 ? '' : 's'} merged (${formatSize(r.bytesFreed)} freed)` : 'no duplicate files'}${r.versionsConverted ? `, ${r.versionsConverted} old version${r.versionsConverted === 1 ? '' : 's'} converted` : ''}.`
+          : 'Nothing to tidy: everything is already stored once.',
+      );
+    } catch (e) {
+      toast(`Couldn’t tidy: ${e instanceof Error ? e.message : e}`);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const percent = report ? savedPercent(report) : 0;
+  return (
+    <Section title="Storage">
+      <p>
+        Every picture and every box of page history is kept once, however many pages or versions use it. Adding the same picture again, or editing one box of a page, adds almost nothing.
+      </p>
+      {report && (
+        <>
+          <div className="storage-lines">
+            {reportLines(report).map((l) => (
+              <div key={l.label} className="storage-line">
+                <span className="storage-label">{l.label}</span>
+                <span className="storage-value">{l.value}</span>
+                <span className={'storage-saved' + (l.saved ? ' on' : '')}>{l.saved ? `${l.saved} saved by sharing` : ''}</span>
+                <span className="storage-note">{l.note}</span>
+              </div>
+            ))}
+          </div>
+          {percent > 0 && <p className="storage-total">Altogether this takes {percent}% less room than keeping a copy for every use.</p>}
+          {report.pending > 0 && <p>{report.pending} item{report.pending === 1 ? ' is' : 's are'} from an earlier version and not shared yet. The app does this in the background; <strong>Tidy now</strong> does it straight away.</p>}
+        </>
+      )}
+      <div className="row start">
+        <button className="btn" disabled={busy} onClick={() => void tidy()}>
+          Tidy now
+        </button>
+      </div>
+    </Section>
+  );
+}
+
 /* ---------------- About ---------------- */
 
-const SHORTCUTS: [string, string][] = [
-  ['Ctrl + Z / Ctrl + Shift + Z', 'Undo / redo'],
-  ['Ctrl + D', 'Duplicate selected boxes'],
-  ['Ctrl + A', 'Select all boxes'],
-  ['Delete', 'Remove selected boxes'],
-  ['S', 'New sticky note'],
-  ['Ctrl + P', 'Command palette'],
-  ['Ctrl + O', 'Quick switcher: find and open a page'],
-  ['Ctrl + Alt + D', 'Open today’s page'],
-  ['Space + drag', 'Pan the page'],
-  ['Ctrl + scroll', 'Zoom'],
-  ['Ctrl + 1', 'Zoom to fit everything on the page'],
-  ['Alt while dragging', 'Move without snapping'],
+import { shortcutGroups } from '../../lib/shortcuts';
+import { reportLines, savedPercent } from '../../lib/storageReport';
+import { formatSize } from '../../lib/media';
+import type { StorageReport } from '../../storage/types';
+import { DEFAULT_KEYMAP, isDefaultKeymap, KEY_ACTIONS, setKey, type KeyAction } from '../../lib/keymap';
+
+/** The one-letter keys on a page, each with a button to change it: press the button, then the new letter. */
+const CREDITS: [string, string][] = [
+  ['Tauri', 'MIT / Apache-2.0'],
+  ['React', 'MIT'],
+  ['TipTap and ProseMirror', 'MIT'],
+  ['Excalidraw', 'MIT'],
+  ['SQLite', 'Public domain'],
+  ['PDF.js', 'Apache-2.0'],
+  ['Zustand and Immer', 'MIT'],
+  ['DOMPurify', 'Apache-2.0 / MPL-2.0'],
+  ['fflate, idb, Turndown, html-to-image', 'MIT / ISC'],
+  ['Onest and JetBrains Mono fonts', 'SIL Open Font License'],
 ];
 
+function QuickKeys() {
+  const keymap = usePrefs((s) => s.keymap);
+  const [editing, setEditing] = useState<KeyAction | null>(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    if (!editing) return;
+    // Captured before the dialog sees it, so Esc cancels the change instead of closing Settings.
+    const onKey = (e: KeyboardEvent) => {
+      if (['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.key === 'Escape') {
+        setEditing(null);
+        setError('');
+        return;
+      }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const m = /^Key([A-Z])$/.exec(e.code);
+      const r = setKey(keymap, editing, m ? m[1] : e.key);
+      if (!r.ok) {
+        setError(r.error);
+        return;
+      }
+      setKeymap(r.map, getStorage());
+      setEditing(null);
+      setError('');
+    };
+    document.addEventListener('keydown', onKey, true);
+    return () => document.removeEventListener('keydown', onKey, true);
+  }, [editing, keymap]);
+  return (
+    <div className="quickkeys">
+      <h4 className="kv-title">One-letter keys (click one to change it)</h4>
+      <div className="quickkeys-grid">
+        {KEY_ACTIONS.map((a) => (
+          <span key={a.id} className="quickkey">
+            <button
+              className={'btn quickkey-btn' + (editing === a.id ? ' on' : '')}
+              aria-label={`${a.label}: ${keymap[a.id]}. Change`}
+              onClick={() => {
+                setError('');
+                setEditing(editing === a.id ? null : a.id);
+              }}
+            >
+              {editing === a.id ? 'Press a letter…' : keymap[a.id]}
+            </button>
+            <span>{a.label}</span>
+          </span>
+        ))}
+      </div>
+      {error && <p className="quickkeys-error" role="alert">{error}</p>}
+      {!isDefaultKeymap(keymap) && (
+        <button className="btn" onClick={() => setKeymap(DEFAULT_KEYMAP, getStorage())}>
+          Reset to the usual keys
+        </button>
+      )}
+    </div>
+  );
+}
+
 function AboutTab() {
-  const kind = useNotes((s) => s.storageKind);
-  const where = useNotes((s) => s.storageLocation);
+  const keymap = usePrefs((s) => s.keymap);
   return (
     <>
-      <Section title="Canvas Notes">
-        <div className="kv">
-          <span className="k">Version</span>
-          <span className="v">{version}</span>
-          <span className="k">Stored</span>
-          <span className="v">{kind === 'desktop' ? where : 'In this browser only (development mode)'}</span>
-        </div>
-        <p>Your notes stay on your devices. Nothing is sent over the internet.</p>
+      <Section title="Privacy">
+        <p>Your notes stay on your devices. Nothing is sent over the internet unless you switch on an AI add-on and press Send on a preview of exactly what leaves. Sync runs directly between your own devices, encrypted with a code that never crosses the network.</p>
       </Section>
-      <Section title="Keyboard shortcuts">
-        <div className="kv">
-          {SHORTCUTS.map(([k, v]) => (
-            <span key={k} className="kv-row">
-              <kbd>{k}</kbd>
-              <span>{v}</span>
-            </span>
+      <Section title="Built with">
+        <ul className="credits">
+          {CREDITS.map(([name, licence]) => (
+            <li key={name}>
+              <span>{name}</span>
+              <span className="muted">{licence}</span>
+            </li>
           ))}
-        </div>
+        </ul>
       </Section>
+      {!COARSE && (
+      <Section title="Keyboard shortcuts">
+        <p className="muted">Press <kbd>?</kbd> on a page to see this list there.</p>
+        <QuickKeys />
+        <CommandKeysEditor />
+        {shortcutGroups(keymap).map((g) => (
+          <div key={g.title} className="kv">
+            <h4 className="kv-title">{g.title}</h4>
+            {g.rows.map(([k, v]) => (
+              <span key={k} className="kv-row">
+                <kbd>{k}</kbd>
+                <span>{v}</span>
+              </span>
+            ))}
+          </div>
+        ))}
+      </Section>
+      )}
     </>
   );
 }

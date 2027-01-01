@@ -1,13 +1,18 @@
 import { Page } from '../../types';
+import { cleanSheet, sheetForContent } from '../../lib/sheet';
+import { liveDrawing } from '../../lib/drawing';
 import { dailyPageFor, dailyTitle, findDailyDuplicates, SECOND_COPY } from '../../lib/daily';
 import { cloneContent, isTemplate, resolveDailyTemplate, templateFrom } from '../../lib/pages';
+import { rowsOf } from '../../lib/office/database';
+import { isBuiltinTemplateId } from '../../lib/builtinTemplates';
+import { MORE_IDS } from '../../lib/moreTemplates';
 import { setDailyTemplate, usePrefs } from '../prefs';
 import { deepClone, newId } from '../../lib/util';
 import { history } from '../history';
 import { toast } from '../ui';
 import { get, getStorage, peekStorage, set } from './state';
 import { loadTrash } from './init';
-import { dirty, flushPage, markDirty, refreshSaveState, scheduleGroupsSave, timers } from './save';
+import { dirty, flushPage, markDirty, refreshSaveState, timers } from './save';
 import { mutatePage } from './mutate';
 
 /* ------------------------------------------------------------------ */
@@ -17,18 +22,24 @@ import { mutatePage } from './mutate';
 export function createPage(partial: Partial<Page> = {}): Page {
   const f = get().filter;
   const now = Date.now();
+  const ws = get().workspace ?? ''; // a new page belongs to the workspace that is open
   const page: Page = {
     id: newId(),
     title: '',
     groupId: f.kind === 'group' ? f.id : null,
-    tags: f.kind === 'tag' ? [f.tag] : [],
     blocks: [],
     arrows: [],
     created: now,
     updated: now,
     rev: 0,
+    ...(ws ? { workspace: ws } : {}),
     ...partial,
   };
+  // Every new page is finite (a sheet, grown to hold whatever it starts with). Pass `sheet: null` for an infinite one.
+  if (partial.sheet === undefined) {
+    const ink = liveDrawing(page.drawing);
+    page.sheet = (partial.kind ?? 'page') === 'page' ? sheetForContent(ink ? [...page.blocks, ink] : page.blocks) : null;
+  } else page.sheet = cleanSheet(partial.sheet);
   set((s) => {
     s.pages[page.id] = page;
   });
@@ -39,13 +50,16 @@ export function createPage(partial: Partial<Page> = {}): Page {
 
 /**
  * A new page that starts as an independent copy of a template (or blank for null): new ids throughout,
- * titled with the template's name, in the group and tags of the current library view. Nothing links back to the template.
+ * titled with the template's name, in the group of the current library view. Nothing links back to the template.
  */
 export function createPageFromTemplate(templateId: string | null, partial: Partial<Page> = {}): Page | null {
   if (templateId === null) return createPage(partial);
   const tpl = get().pages[templateId];
   if (!tpl || !isTemplate(tpl)) return null;
-  return createPage({ ...cloneContent(tpl), title: tpl.title, color: tpl.color ?? null, kind: 'page', dailyDate: null, ...partial });
+  // A template you saved keeps the page size it was saved with (null = an infinite page). The ones shipped with the app have no size of
+  // their own: each page is fitted to its contents, except the mind map, which is meant to grow in every direction.
+  const sheet = isBuiltinTemplateId(tpl.id) ? (tpl.id === MORE_IDS.mindmap ? null : undefined) : tpl.sheet;
+  return createPage({ ...cloneContent(tpl), sheet, title: tpl.title, color: tpl.color ?? null, kind: 'page', dailyDate: null, ...partial });
 }
 
 /** Keeps a copy of the page's layout and boxes as a template. */
@@ -64,7 +78,7 @@ export function saveAsTemplate(pageId: string, name: string): Page | null {
 /** A new, empty template, ready to be filled in. */
 export function createTemplate(name = 'New template'): Page {
   const now = Date.now();
-  const tpl: Page = { id: newId(), kind: 'template', title: name, groupId: null, tags: [], blocks: [], arrows: [], created: now, updated: now, rev: 0 };
+  const tpl: Page = { id: newId(), kind: 'template', title: name, groupId: null, blocks: [], arrows: [], created: now, updated: now, rev: 0 };
   set((s) => {
     s.pages[tpl.id] = tpl;
   });
@@ -122,26 +136,17 @@ export function chooseDailyTemplate(value: string | null) {
   setDailyTemplate(value, peekStorage());
 }
 
+/** The id of the "Daily" group that older versions filed daily pages in. Nothing makes that group now (the Journal holds daily pages); one that already exists is left as it is. */
 export const DAILY_GROUP_ID = 'group-daily';
 
-/** The "Daily" group, created when first needed. It has the same id on every device, so two devices never make two. */
-export function ensureDailyGroup(): string {
-  if (get().groups.some((g) => g.id === DAILY_GROUP_ID)) return DAILY_GROUP_ID;
-  set((s) => {
-    s.groups.push({ id: DAILY_GROUP_ID, name: 'Daily', color: 'ultra', parentId: null });
-  });
-  scheduleGroupsSave();
-  return DAILY_GROUP_ID;
-}
-
 /**
- * The page for a day (YYYY-MM-DD): the one that already exists, or a new one made from the daily template,
- * titled with the date and filed in the Daily group. Only ever called because you opened that day.
+ * The page for a day (YYYY-MM-DD): the one that already exists, or a new one made from the daily template, titled with the date.
+ * It belongs to the Journal, not to a group. Only ever called because you opened that day.
  */
 export function openDailyPage(date: string): Page {
   const existing = dailyPageFor(get().pages, date);
   if (existing) return existing;
-  const fields = { title: dailyTitle(date), dailyDate: date, groupId: ensureDailyGroup(), tags: [] as string[] };
+  const fields = { title: dailyTitle(date), dailyDate: date, groupId: null };
   const tpl = resolveDailyTemplate(get().pages, usePrefs.getState().dailyTemplate);
   return (tpl && createPageFromTemplate(tpl.id, fields)) || createPage(fields);
 }
@@ -168,14 +173,18 @@ export function duplicatePage(id: string): Page | null {
   const src = get().pages[id];
   if (!src) return null;
   // A copy is a normal page, even of a template, and never takes over a daily page's date.
-  return createPage({ ...deepClone(src), ...cloneContent(src), kind: 'page', dailyDate: null, id: newId(), title: `${src.title || 'Untitled'} copy`, created: Date.now(), rev: 0 });
+  return createPage({ ...deepClone(src), ...cloneContent(src), kind: 'page', dailyDate: null, archived: undefined, id: newId(), title: `${src.title || 'Untitled'} copy`, created: Date.now(), rev: 0 });
 }
 
 /** Deletes a page and offers an undo toast. */
-export async function deletePage(id: string) {
+export async function deletePage(id: string, opts: { quiet?: boolean } = {}) {
   const page = get().pages[id];
   if (!page) return;
   const snapshot = deepClone(page);
+  // A database takes its rows with it (they are pages of their own that mean nothing without it); Undo brings them back too.
+  const rowIds = rowsOf(get().pages, id).map((r) => r.id);
+  const rowSnaps = rowIds.map((rid) => deepClone(get().pages[rid])).filter(Boolean);
+  for (const rid of rowIds) await deletePage(rid, { quiet: true });
   const t = timers.get(id);
   if (t) clearTimeout(t);
   timers.delete(id);
@@ -191,14 +200,20 @@ export async function deletePage(id: string) {
   } catch (e) {
     console.error(e);
   }
+  if (opts.quiet) return; // a bulk delete says it once
   toast(`Deleted “${snapshot.title || 'Untitled'}”`, {
     label: 'Undo',
     run: () => {
       set((s) => {
         s.pages[id] = { ...snapshot, rev: 0 };
         s.trash = s.trash.filter((p) => p.id !== id);
+        for (const r of rowSnaps) {
+          s.pages[r.id] = { ...r, rev: 0 };
+          s.trash = s.trash.filter((p) => p.id !== r.id);
+        }
       });
       markDirty(id);
+      rowSnaps.forEach((r) => markDirty(r.id));
     },
   });
 }
@@ -213,11 +228,10 @@ export function createExamplePage(): Page {
   const t = newId;
   return createPage({
     title: 'Canvas basics',
-    tags: ['guide'],
     groupId: null,
     blocks: [
       {
-        id: t(), type: 'text', x: 136, y: 64, w: 432, h: 40, z: 1,
+        id: t(), type: 'note', style: 'text', x: 136, y: 64, w: 432, h: 40, z: 1,
         html: '<h1>Welcome to your canvas</h1><p>Double-click any empty spot to start typing. Move a box with the handle above it and drag its corner to resize. Drag across empty space to select several boxes at once.</p>',
       },
       {
@@ -226,7 +240,6 @@ export function createExamplePage(): Page {
           { id: t(), text: 'Paste or drop an image onto the page', done: false },
           { id: t(), text: 'Select a few boxes and move them together', done: false },
           { id: t(), text: 'Undo a move with Ctrl + Z', done: false },
-          { id: t(), text: 'Tag this page from the header', done: false },
         ],
       },
       {
@@ -234,20 +247,23 @@ export function createExamplePage(): Page {
         rows: [
           ['Shortcut', 'Action'],
           ['Double-click', 'New text box'],
+          ['S / T / L / C', 'Sticky / text / list / code box at the pointer'],
+          ['Right-click', 'Menu for a box or the page'],
           ['Ctrl + Z / Ctrl + Shift + Z', 'Undo / redo'],
           ['Delete', 'Remove selected boxes'],
           ['Ctrl + D', 'Duplicate selected boxes'],
           ['Arrow keys', 'Nudge (Shift for 1px)'],
           ['Space + drag', 'Pan the canvas'],
           ['Ctrl + scroll', 'Zoom'],
+          ['?', 'Every shortcut'],
         ],
       },
       {
-        id: t(), type: 'code', x: 624, y: 312, w: 304, h: 72, z: 4,
-        code: '{\n  "type": "text",\n  "x": 136, "y": 64,\n  "w": 432\n}',
+        id: t(), type: 'note', style: 'code', x: 624, y: 312, w: 304, h: 72, z: 4,
+        html: '', code: '{\n  "type": "note",\n  "x": 136, "y": 64,\n  "w": 432\n}',
       },
       {
-        id: t(), type: 'text', x: 624, y: 472, w: 304, h: 40, z: 5, fill: true,
+        id: t(), type: 'note', style: 'text', x: 624, y: 472, w: 304, h: 40, z: 5, fill: true,
         html: '<p>Every box stores its own position, so nothing moves unless you move it.</p>',
       },
     ],

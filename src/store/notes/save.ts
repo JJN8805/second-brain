@@ -4,6 +4,8 @@ import { history } from '../history';
 import { toast } from '../ui';
 import { SaveState, get, getStorage, peekStorage, set } from './state';
 import { bumpHistory } from './mutate';
+import { timed } from '../../lib/perf';
+import { adopt, isInScope, splitGroups } from '../../lib/workspaces';
 
 /* ------------------------------------------------------------------ */
 /* Saving                                                              */
@@ -53,7 +55,7 @@ export async function flushPage(id: string): Promise<void> {
       dirty.delete(id);
       const page = get().pages[id];
       if (!page) break;
-      const res = await getStorage().savePage(page);
+      const res = await timed('savePage', () => getStorage().savePage(page));
       if (res.ok) {
         set((s) => {
           if (s.pages[id]) s.pages[id].rev = res.rev;
@@ -104,11 +106,18 @@ export async function resolveConflict(id: string) {
 }
 
 /** Pick up changes made in another window when this one regains focus. */
-export async function refreshFromDisk() {
+export function refreshFromDisk(): Promise<void> {
+  return timed('refreshFromDisk', refreshFromDiskNow);
+}
+async function refreshFromDiskNow() {
   const storage = peekStorage();
   if (!storage || get().status !== 'ready') return;
-  const { pages, groups } = await storage.loadAll();
-  const onDisk = new Map(pages.map((p) => [p.id, p]));
+  // Only pages that changed on disk are read in full: this runs on every window focus and after every sync.
+  const known: Record<string, number> = {};
+  for (const [id, p] of Object.entries(get().pages)) known[id] = p.rev;
+  const scope = get().workspace;
+  const [{ pages, ids, groups }, elsewhere] = await Promise.all([storage.loadChanged(known, scope), storage.outline().catch(() => null)]);
+  const onDisk = new Set(ids);
   const busy = (id: string) => dirty.has(id) || running.has(id) || timers.has(id);
   const replaced: string[] = [];
   set((s) => {
@@ -123,7 +132,15 @@ export async function refreshFromDisk() {
     for (const id of Object.keys(s.pages)) {
       if (!onDisk.has(id) && !busy(id) && s.pages[id].rev > 0) delete s.pages[id];
     }
-    if (groupsTimer === null && groupsRunning === null) s.groups = groups;
+    if (groupsTimer === null && groupsRunning === null) {
+      const split = splitGroups(adopt(groups, groups.filter((g) => g.scope === 'workspaces')), scope);
+      s.groups = split.groups;
+      s.cardFolders = split.cardFolders;
+      s.workspaces = split.workspaces;
+      s.hiddenGroups = split.hiddenGroups;
+      s.hiddenCardFolders = split.hiddenCardFolders;
+    }
+    if (elsewhere) s.elsewhere = elsewhere.filter((x) => !isInScope(x, scope));
   });
   if (replaced.length) {
     replaced.forEach((id) => history.clear(id));
@@ -144,7 +161,9 @@ export async function flushGroups() {
   if (groupsRunning) await groupsRunning;
   groupsRunning = (async () => {
     try {
-      await getStorage().saveGroups(deepClone(get().groups));
+      // Page groups and card folders are stored together (one table, told apart by `scope`), so both go in every save.
+      const st = get();
+      await getStorage().saveGroups(deepClone([...st.workspaces, ...st.hiddenGroups, ...st.hiddenCardFolders, ...st.groups, ...st.cardFolders]));
     } catch (e) {
       console.error(e);
       lastError = 'Couldn’t save groups.';

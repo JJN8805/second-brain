@@ -2,6 +2,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { closeDialog, closeMenu, dismissToast, useUi, type MenuItem } from '../../store/ui';
 import { GROUP_COLORS, NOTE_COLORS } from '../../types';
 import { colorVar } from '../../lib/util';
+import { ShortcutsSheet } from './ShortcutsSheet';
+import { Icon } from './Icon';
+import { iconForLabel } from '../../lib/menuIcons';
 
 export function Overlays() {
   return (
@@ -9,8 +12,15 @@ export function Overlays() {
       <MenuHost />
       <DialogHost />
       <ToastHost />
+      <ShortcutsSheet />
     </>
   );
+}
+
+/** "Duplicate  (Ctrl+D)": the label and, apart, the key it is shown with (drawn at the right edge, as in Notion and Linear). */
+export function splitKeyHint(label: string): { text: string; key: string } {
+  const m = /^(.*?)\s{2}\((.+)\)$/.exec(label);
+  return m ? { text: m[1], key: m[2] } : { text: label, key: '' };
 }
 
 function MenuHost() {
@@ -23,8 +33,15 @@ function MenuHost() {
       setPos(null);
       return;
     }
-    const r = menu.anchor.getBoundingClientRect();
     const m = ref.current.getBoundingClientRect();
+    if (menu.at) {
+      setPos({
+        left: Math.max(8, Math.min(menu.at.x, window.innerWidth - m.width - 8)),
+        top: Math.max(8, Math.min(menu.at.y, window.innerHeight - m.height - 8)),
+      });
+      return;
+    }
+    const r = menu.anchor.getBoundingClientRect();
     let left = r.right - m.width;
     let top = r.bottom + 4;
     if (left < 8) left = Math.min(r.left, window.innerWidth - m.width - 8);
@@ -120,10 +137,15 @@ function MenuHost() {
             </div>
           );
         }
+        const split = splitKeyHint(it.label);
         return (
-          <button key={i} role="menuitem" className={'menu-item' + (it.danger ? ' danger' : '')} onClick={() => run(it.action)}>
+          <button key={i} role="menuitem" className={'menu-item' + (it.danger ? ' danger' : '') + (it.accent ? ' accent' : '')} onClick={() => run(it.action)}>
             {it.dot && <span className="dot" style={{ background: colorVar(it.dot) }} />}
-            {it.label}
+            {!it.dot && (it.icon !== undefined ? it.icon : iconForLabel(it.label)) && (
+              <span className="menu-ico" aria-hidden="true"><Icon name={(it.icon !== undefined ? it.icon : iconForLabel(it.label))!} size={17} /></span>
+            )}
+            <span className="menu-label">{split.text}</span>
+            {split.key && <kbd className="menu-key">{split.key}</kbd>}
             {it.check && <span className="check">✓</span>}
           </button>
         );

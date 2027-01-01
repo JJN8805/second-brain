@@ -4,8 +4,9 @@
  * item was done and ✗ for a day it wasn't, plus a summary with percentages and streaks.
  */
 import type { Block, ChecklistBlock, ChecklistTrack, ImageBlock, Page, TableBlock } from '../types';
-import { addDays, dailyTitle, dateKey } from './daily';
+import { addDays, dailyTitle } from './daily';
 import { fingerprint, heatmapSvg, heatWindow, type Level } from './heatmap';
+import { periodStats } from './repeat';
 
 /** Ids of the blocks the app writes on an attendance page start with this; anything else on the page is the user's own. */
 export const ATT_PREFIX = 'att-';
@@ -147,13 +148,14 @@ export interface AttendanceContent {
  */
 export function attendanceBlocks(source: ChecklistBlock, link: { pageId: string; blockId: string }, pageTitle: string, today: string): AttendanceContent {
   const t = source.track;
+  if (!t && source.repeat) return { blocks: periodBlocks(source, link, pageTitle), svgs: {} };
   if (!t) return { blocks: [], svgs: {} };
   const blocks: Block[] = [];
   const svgs: Record<string, string> = {};
   let z = 0;
   const add = (b: Record<string, unknown>) => blocks.push({ ...b, z: ++z } as unknown as Block);
   add({
-    id: ATT_PREFIX + 'title', type: 'text', x: LEFT, y: 48, w: 720, h: 40,
+    id: ATT_PREFIX + 'title', type: 'note', style: 'text', x: LEFT, y: 48, w: 720, h: 40,
     html: `<h1>${esc(attendanceTitle(pageTitle))}</h1><p>Updated automatically from your checks, since ${esc(dailyTitle(t.start))}. Each square is a day (Monday at the top): the greener, the more you did. Grey is a missed day.</p>`,
   });
 
@@ -196,6 +198,39 @@ export function attendanceBlocks(source: ChecklistBlock, link: { pageId: string;
 }
 
 /**
+ * The period page is narrow on purpose: it must fit a phone's width at its starting zoom (the page opens at 50% on a 360 px screen, so
+ * about 720 canvas pixels are shown; the content plus its margins must stay inside that, or its right-hand column is cut off).
+ */
+const PERIOD_X = 48;
+const PERIOD_W = 648;
+/** A table row is about 33 px high; the box gets its rows plus room for the scrollbar, so nothing is clipped. */
+const PERIOD_ROW_H = 34;
+const EVERY_WORD = { days: 'day', weeks: 'week', months: 'month' } as const;
+/** How a repeat rule reads in a sentence: "every day", "every 3 weeks". */
+export const describeRepeat = (r: { every: 'days' | 'weeks' | 'months'; n: number; at: string }) => `every ${r.n === 1 ? '' : r.n + ' '}${EVERY_WORD[r.every]}${r.n === 1 ? '' : 's'} at ${r.at}`;
+
+/**
+ * The attendance page of a list that clears itself every period (not tracked day by day): a short intro and one table row per
+ * finished period, newest first, then the totals. The ids are the same `att-` ones, so the page is rewritten the same way.
+ */
+function periodBlocks(source: ChecklistBlock, link: { pageId: string; blockId: string }, pageTitle: string): Block[] {
+  const r = source.repeat!;
+  const st = periodStats(r.log);
+  const rows: string[][] = [
+    ['Period starting', 'Done', 'Of', 'Rate'],
+    ...[...r.log].reverse().slice(0, 200).map((e) => [dailyTitle(e.start), String(e.done), String(e.total), e.total ? `${Math.round((e.done / e.total) * 100)}%` : '–']),
+  ];
+  const summary = `${st.periods} finished period${st.periods === 1 ? '' : 's'}, ${st.complete} complete (${Math.round(st.rate * 100)}% of items done). Streak ${st.streak}, best ${st.best}.`;
+  return [
+    {
+      id: ATT_PREFIX + 'title', type: 'note', style: 'text', x: PERIOD_X, y: 48, w: PERIOD_W, h: 40, z: 1,
+      html: `<h1>${esc(attendanceTitle(pageTitle))}</h1><p>The list clears itself ${esc(describeRepeat(r))}. Each finished period is logged here with how much of it you did. ${esc(summary)}</p>`,
+    },
+    { id: SUMMARY_ID, type: 'table', x: PERIOD_X, y: 232, w: PERIOD_W, h: rows.length * PERIOD_ROW_H + 20, z: 2, rows, attendance: link },
+  ] as unknown as Block[];
+}
+
+/**
  * Writes fresh attendance content into an attendance page's blocks. Anything the user added is kept, and so is the
  * position and size they gave a generated box: only its text, table or picture is replaced. Returns null when nothing would change.
  * The picture blocks in `generated` must already have their `imageId`.
@@ -203,7 +238,7 @@ export function attendanceBlocks(source: ChecklistBlock, link: { pageId: string;
 export function withAttendance(blocks: Block[], generated: Block[]): Block[] | null {
   const old = new Map(blocks.filter((b) => b.id.startsWith(ATT_PREFIX)).map((b) => [b.id, b]));
   const content = (b: Block) =>
-    b.type === 'text' ? b.html : b.type === 'table' ? JSON.stringify([b.rows, b.attendance ?? null]) : b.type === 'image' ? `${b.heat}|${b.imageId}` : '';
+    b.type === 'note' ? b.html : b.type === 'table' ? JSON.stringify([b.rows, b.attendance ?? null]) : b.type === 'image' ? `${b.heat}|${b.imageId}` : '';
   const same = old.size === generated.length && generated.every((g) => old.has(g.id) && content(old.get(g.id)!) === content(g));
   if (same) return null;
   const keep = blocks.filter((b) => !b.id.startsWith(ATT_PREFIX));
@@ -211,7 +246,7 @@ export function withAttendance(blocks: Block[], generated: Block[]): Block[] | n
   const merged = generated.map((g) => {
     const o = old.get(g.id);
     if (!o) return { ...g, z: g.z + top } as Block;
-    if (g.type === 'text') return { ...o, html: g.html } as Block;
+    if (g.type === 'note') return { ...o, html: g.html } as Block;
     if (g.type === 'table') return { ...o, rows: g.rows, attendance: g.attendance } as Block;
     if (g.type === 'image' && o.type === 'image') return { ...o, imageId: g.imageId, heat: g.heat, aspect: g.aspect, alt: g.alt, h: Math.round(o.w / g.aspect) } as Block;
     return o;
@@ -225,4 +260,3 @@ export function attendanceLink(p: Pick<Page, 'blocks'>): { pageId: string; block
   return t?.attendance ?? null;
 }
 
-export const todayKey = () => dateKey();

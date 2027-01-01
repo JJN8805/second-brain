@@ -6,7 +6,7 @@ vi.mock('@tauri-apps/plugin-fs', () => fakeFs);
 vi.mock('@tauri-apps/api/path', () => fakePath);
 
 import { createTauriStorage } from '../src/storage/tauri';
-import { assertSafeImage, isKnownImageType, isSafeId } from '../src/storage/validate';
+import { assertSafeFile, isKnownFileType, isSafeId } from '../src/storage/validate';
 import { parseBackup } from '../src/lib/backup';
 import type { NotesStorage } from '../src/storage/types';
 
@@ -20,11 +20,13 @@ describe('ids and image types from outside the app', () => {
   });
 
   it('only knows real image types', () => {
-    expect(isKnownImageType('image/png')).toBe(true);
-    for (const bad of ['text/html', 'image/png/../x', '__proto__', 'constructor', '', undefined]) expect(isKnownImageType(bad), String(bad)).toBe(false);
-    expect(() => assertSafeImage({ id: 'ok1', mime: 'image/png' })).not.toThrow();
-    expect(() => assertSafeImage({ id: '../evil', mime: 'image/png' })).toThrow();
-    expect(() => assertSafeImage({ id: 'ok1', mime: 'text/html' })).toThrow();
+    expect(isKnownFileType('image/png')).toBe(true);
+    expect(isKnownFileType('audio/mpeg')).toBe(true);
+    expect(isKnownFileType('application/pdf')).toBe(true);
+    for (const bad of ['text/html', 'image/png/../x', '__proto__', 'constructor', '', undefined]) expect(isKnownFileType(bad), String(bad)).toBe(false);
+    expect(() => assertSafeFile({ id: 'ok1', mime: 'image/png' })).not.toThrow();
+    expect(() => assertSafeFile({ id: '../evil', mime: 'image/png' })).toThrow();
+    expect(() => assertSafeFile({ id: 'ok1', mime: 'text/html' })).toThrow();
   });
 });
 
@@ -36,7 +38,7 @@ describe('a backup file is untrusted', () => {
       pages: [],
       images: [
         { id: 'good1', mime: 'image/png', data: 'AAAA' },
-        { id: '../../canvas-notes.db', mime: 'image/png', data: 'AAAA' },
+        { id: '../../second-brain.db', mime: 'image/png', data: 'AAAA' },
         { id: 'good2', mime: 'application/x-sh', data: 'AAAA' },
       ],
     });
@@ -54,10 +56,10 @@ describe('storage refuses unsafe images from a sync peer', () => {
 
   it('writes a normal image but never a file outside the images folder', async () => {
     await store.sync.writeImage({ id: 'fine1', mime: 'image/png', data: btoa('x') });
-    await expect(store.sync.writeImage({ id: '../canvas-notes', mime: 'image/png', data: btoa('pwn') })).rejects.toThrow(/unsafe/);
+    await expect(store.sync.writeImage({ id: '../second-brain', mime: 'image/png', data: btoa('pwn') })).rejects.toThrow(/unsafe/);
     const files = [...fsRoots.get('sec')!.keys()];
     expect(files.some((f) => f.includes('..'))).toBe(false);
     expect(files.some((f) => f.endsWith('fine1.png'))).toBe(true);
-    expect(await store.sync.readImage('../canvas-notes')).toBeNull();
+    expect(await store.sync.readImage('../second-brain')).toBeNull();
   });
 });

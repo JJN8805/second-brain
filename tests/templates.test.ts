@@ -13,14 +13,13 @@ import { history } from '../src/store/history';
 import { duplicatePage, useNotes } from '../src/store/notes';
 import type { Block, Page } from '../src/types';
 
-const text = (id: string, extra: Partial<Block> = {}) => ({ id, type: 'text', x: 0, y: 0, w: 200, h: 40, z: 1, html: '<p>zebra</p>', ...extra }) as Block;
-const page = (extra: Partial<Page> = {}): Page => ({ id: 'p', title: 'Page', groupId: null, tags: [], blocks: [], arrows: [], created: 1, updated: 1, rev: 0, ...extra });
+const text = (id: string, extra: Partial<Block> = {}) => ({ id, type: 'note', style: 'text', x: 0, y: 0, w: 200, h: 40, z: 1, html: '<p>zebra</p>', ...extra }) as Block;
+const page = (extra: Partial<Page> = {}): Page => ({ id: 'p', title: 'Page', groupId: null, blocks: [], arrows: [], created: 1, updated: 1, rev: 0, ...extra });
 const rich = (): Page =>
   page({
     id: 'src',
     title: 'Weekly',
     groupId: 'g',
-    tags: ['work'],
     dailyDate: '2026-10-19',
     color: 'blue',
     drawing: { scene: '{"elements":[]}', preview: '<svg/>', x: 0, y: 0, w: 10, h: 10 },
@@ -28,7 +27,7 @@ const rich = (): Page =>
       { id: 'f', type: 'frame', x: 0, y: 0, w: 400, h: 300, z: 0, title: 'Goals', color: 'teal', collapsed: false } as Block,
       text('a', { frameId: 'f' }),
       { id: 'c', type: 'checklist', x: 0, y: 0, w: 100, h: 40, z: 2, items: [{ id: 'i1', text: 'one', done: false }, { id: 'i2', text: 'two', done: true }], frameId: 'f' } as Block,
-      { id: 's', type: 'sticky', x: 0, y: 0, w: 200, h: 200, z: 3, html: '', tint: 'yellow' } as Block,
+      { id: 's', type: 'note', style: 'sticky', x: 0, y: 0, w: 200, h: 200, z: 3, html: '', tint: 'yellow' } as Block,
     ],
     arrows: [
       { id: 'ar1', from: 'a', to: 's', heads: 'one', style: 'solid', z: 1 },
@@ -84,9 +83,9 @@ describe('copying a page', () => {
     expect(copy.drawing).toEqual(src.drawing);
   });
 
-  it('makes a template without the page’s group, tags or date', () => {
+  it('makes a template without the page’s group or date', () => {
     const t = templateFrom(rich(), 'Weekly review', 5);
-    expect(t).toMatchObject({ kind: 'template', title: 'Weekly review', groupId: null, tags: [], dailyDate: null, color: 'blue', created: 5, rev: 0 });
+    expect(t).toMatchObject({ kind: 'template', title: 'Weekly review', groupId: null, dailyDate: null, color: 'blue', created: 5, rev: 0 });
     expect(t.id).not.toBe('src');
     expect(t.blocks).toHaveLength(4);
   });
@@ -167,17 +166,6 @@ describe('template storage', () => {
     expect((await laptop.listTrash()).map((p) => p.id)).toEqual(['p']);
   });
 
-  it('keeps templates out of search and links, but not real pages', async () => {
-    const graph = laptop.graph;
-    expect(graph, 'the graph layer should be available in this test').not.toBeNull();
-    await save(laptop, page({ id: 'p', title: 'Real', blocks: [text('b')] }));
-    await save(laptop, page({ id: 't', kind: 'template', title: 'Tpl', blocks: [text('a')] }));
-    await new Promise((r) => setTimeout(r, 50));
-    const hits = (await graph.search('zebra')).map((h) => h.pageId);
-    expect(hits).toContain('p');
-    expect(hits).not.toContain('t');
-  });
-
   it('syncs a template as a template, with its contents', async () => {
     await save(laptop, templateFrom(rich(), 'Weekly review', 5));
     await sync();
@@ -214,14 +202,14 @@ describe('template storage', () => {
     const [rec] = (await laptop.sync.getRecords('page', ['d'])) as PageRecord[];
     expect(rec.dailyDate ?? null).toBeNull();
 
-    const old = { id: 'old', etag: 'e1', deleted: false, title: 'Old', groupId: null, tags: [], blocks: [], arrows: [], created: 1, updated: 1 };
+    const old = { id: 'old', etag: 'e1', deleted: false, title: 'Old', groupId: null, blocks: [], arrows: [], created: 1, updated: 1 };
     await laptop.sync.applyRemoteIf('page', old as PageRecord, null);
     expect(await laptop.loadPage('old')).toMatchObject({ kind: 'page', dailyDate: null });
   });
 });
 
 describe('cloneContent', () => {
-  it('copies only the contents, never the page’s own id, title, group, tags or date', () => {
+  it('copies only the contents, never the page’s own id, title, group or date', () => {
     const copy = cloneContent(rich()) as Record<string, unknown>;
     expect(Object.keys(copy).sort()).toEqual(['arrows', 'blocks', 'drawing']);
   });

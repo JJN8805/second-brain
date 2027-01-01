@@ -2,7 +2,7 @@
 
 Source: the Linux tarball, inspected statically with REA (`inspect_desktop_application`, `analyze_javascript_application`) plus the command registry in `obsidian.asar/app.js`. Nothing was executed. Only feature names and behaviour were noted; no code or assets were copied.
 
-Obsidian registers 200 command IDs across these areas. "Fit" is how well each maps onto Canvas Notes, which is a free canvas with boxes, local only, synced between devices.
+Obsidian registers 200 command IDs across these areas. "Fit" is how well each maps onto Second Brain, which is a free canvas with boxes, local only, synced between devices.
 
 ## Already have (equivalent)
 Canvas (boxes, arrows, frames), tags, search, page history (file-recovery), daily notes, templates, trash, export (PDF/PNG/MD), command-style shortcuts, themes (light/dark), backup.

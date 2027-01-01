@@ -2,7 +2,8 @@
 import { normalizePage, type NotesStorage, type PageRecord } from '../storage/types';
 import type { Group } from '../types';
 import { isKnownFileType, isSafeId } from '../storage/validate';
-import { fileIdsOf } from './files';
+import { groupFileIds, pageFileIds } from './files';
+import { MAIN, workspaceOf } from './workspaces';
 
 const FORMAT = 'canvas-notes-backup';
 
@@ -21,12 +22,20 @@ export interface Backup {
   images: BackupImage[];
 }
 
-/** Collects everything that isn't deleted (trashed pages are left out). */
-export async function buildBackup(storage: NotesStorage, now = Date.now()): Promise<Backup> {
-  const { pages, groups } = await storage.loadAll();
+/**
+ * Collects everything that isn't deleted (trashed pages are left out). With `workspace`, only that workspace: its pages, its groups and
+ * card folders, and its own row, so restoring the file elsewhere brings the workspace back whole ('' is Main; templates, which belong to
+ * no workspace, go with Main).
+ */
+export async function buildBackup(storage: NotesStorage, now = Date.now(), opts: { workspace?: string } = {}): Promise<Backup> {
+  const all = await storage.loadAll();
+  const only = opts.workspace;
+  const pages = only === undefined ? all.pages : all.pages.filter((p) => (p.kind === 'template' ? only === MAIN : workspaceOf(p) === only));
+  const groups = only === undefined ? all.groups : all.groups.filter((g) => (g.scope === 'workspaces' ? g.id === only : workspaceOf(g) === only));
   const records = (await storage.sync.getRecords('page', pages.map((p) => p.id))) as PageRecord[];
   const used = new Set<string>();
-  for (const r of records) for (const id of fileIdsOf(r.blocks)) used.add(id);
+  for (const r of records) for (const id of pageFileIds(r)) used.add(id);
+  for (const id of groupFileIds(groups)) used.add(id); // the pictures of card folders and sections
   const images: BackupImage[] = [];
   for (const id of used) {
     const img = await storage.sync.readImage(id);
@@ -41,10 +50,15 @@ export function parseBackup(text: string): Backup {
   try {
     raw = JSON.parse(text);
   } catch {
-    throw new Error('That file isn’t a Canvas Notes backup.');
+    throw new Error('That file isn’t a Second Brain backup.');
   }
-  if (!raw || raw.format !== FORMAT || !Array.isArray(raw.pages)) throw new Error('That file isn’t a Canvas Notes backup.');
-  if (raw.version !== 1) throw new Error('That backup was made by a newer version of Canvas Notes. Update the app and try again.');
+  return cleanBackup(raw);
+}
+
+/** A backup object (from a .json file or an unpacked archive), checked and repaired: anything that is not safe or not known is left out. */
+export function cleanBackup(raw: Partial<Backup>): Backup {
+  if (!raw || raw.format !== FORMAT || !Array.isArray(raw.pages)) throw new Error('That file isn’t a Second Brain backup.');
+  if (raw.version !== 1) throw new Error('That backup was made by a newer version of Second Brain. Update the app and try again.');
   const str = (v: unknown) => typeof v === 'string' && v !== '';
   return {
     format: FORMAT,
@@ -71,6 +85,8 @@ export async function restoreBackup(storage: NotesStorage, backup: Backup): Prom
   const { groups: existing } = await storage.loadAll();
   const haveGroups = new Set(existing.map((g) => g.id));
   const newGroups = backup.groups.filter((g) => !haveGroups.has(g.id));
+  // A page whose workspace is nowhere (a backup made of one workspace of another library, say) would be hidden for good: it goes to Main.
+  const workspaces = new Set([...existing, ...newGroups].filter((g) => g.scope === 'workspaces').map((g) => g.id));
   if (newGroups.length) {
     const known = new Set([...haveGroups, ...newGroups.map((g) => g.id)]);
     // A group whose parent isn't anywhere comes back at the top level.
@@ -92,13 +108,18 @@ export async function restoreBackup(storage: NotesStorage, backup: Backup): Prom
       id: p.id,
       title: p.title,
       groupId: p.groupId && groupIds.has(p.groupId) ? p.groupId : null,
-      tags: p.tags,
+      tags: [],
       blocks: p.blocks,
       arrows: p.arrows,
       drawing: p.drawing,
       kind: p.kind,
       dailyDate: p.dailyDate,
       color: p.color,
+      sheet: p.sheet,
+      cover: p.cover,
+      icon: p.icon,
+      archived: p.archived,
+      workspace: p.workspace && workspaces.has(p.workspace) ? p.workspace : undefined,
       created: p.created,
       updated: p.updated,
     });

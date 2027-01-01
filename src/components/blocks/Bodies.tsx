@@ -1,12 +1,17 @@
+import { COARSE } from '../../lib/touch';
 import { Fragment, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { Draft } from 'immer';
 import { dailyTitle } from '../../lib/daily';
-import type { ChecklistBlock, CodeBlock, ImageBlock, TableBlock } from '../../types';
+import type { ChecklistBlock, ImageBlock, NoteBlock, TableBlock } from '../../types';
 import { updateBlock } from '../../store/notes';
 import { newId } from '../../lib/util';
 import { dropIndex, moveItem } from '../../lib/reorder';
 import { useCanvas } from '../../store/canvas';
+import { Picture } from './Picture';
+import { Icon } from '../ui/Icon';
+import { describeReminder } from '../../lib/repeat';
+import { chooseReminder } from '../../store/repeat';
 import { useImageUrl } from '../../lib/useImageUrl';
 import { AutoTextarea } from '../ui/AutoTextarea';
 import { useCanvasCtx } from '../editor/context';
@@ -165,6 +170,21 @@ export function ChecklistBody({ block }: { block: ChecklistBlock }) {
               }
             }}
           />
+          {it.text.trim() && (
+            <button
+              type="button"
+              className={'ci-bell' + (it.remind ? ' on' : '')}
+              aria-label={it.remind ? `Reminder ${describeReminder(it.remind)}` : 'Remind me about this'}
+              title={it.remind ? `Reminder ${describeReminder(it.remind)}` : 'Remind me about this'}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                chooseReminder(e.currentTarget, pageId, block, it.id);
+              }}
+            >
+              <Icon name="bell" size={14} />
+            </button>
+          )}
         </div>
         </Fragment>
       ))}
@@ -183,16 +203,16 @@ export function ChecklistBody({ block }: { block: ChecklistBlock }) {
 
 /* ---------------- Code ---------------- */
 
-export function CodeBody({ block }: { block: CodeBlock }) {
+export function CodeBody({ block }: { block: NoteBlock }) {
   const { pageId } = useCanvasCtx();
   const set = (v: string) =>
-    updateBlock<CodeBlock>(pageId, block.id, (b) => {
+    updateBlock<NoteBlock>(pageId, block.id, (b) => {
       b.code = v;
     }, { history: { key: 'code:' + block.id } });
   return (
     <div className="body">
       <AutoTextarea
-        value={block.code}
+        value={block.code ?? ''}
         onValue={set}
         wrap="off"
         spellCheck={false}
@@ -258,11 +278,27 @@ export function ImageBody({ block }: { block: ImageBlock }) {
   const { startMove } = useCanvasCtx();
   const url = useImageUrl(block.imageId);
   return (
-    <div className="body" onPointerDown={(e) => startMove(e, block.id)}>
+    <div
+      className="body"
+      onPointerDown={(e) => startMove(e, block.id)}
+      // The picture ignores the pointer (so the box can be dragged), so the hover that plays a video is on the box.
+      onMouseEnter={block.video && !COARSE ? (e) => void e.currentTarget.querySelector('video')?.play().catch(() => {}) : undefined}
+      onMouseLeave={
+        block.video && !COARSE
+          ? (e) => {
+              const v = e.currentTarget.querySelector('video');
+              if (v) {
+                v.pause();
+                v.currentTime = 0;
+              }
+            }
+          : undefined
+      }
+    >
       {url ? (
-        <img src={url} alt={block.alt ?? ''} draggable={false} />
+        <Picture url={url} video={block.video} alt={block.alt ?? ''} play="never" />
       ) : (
-        <div className="missing">{url === null ? 'Image not found' : ''}</div>
+        <div className="missing">{url === null ? (block.video ? 'Video not found' : 'Image not found') : ''}</div>
       )}
     </div>
   );

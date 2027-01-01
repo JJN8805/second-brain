@@ -15,7 +15,7 @@ import type { Page, PageDrawing } from '../src/types';
 
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>';
 const ink = (extra: Partial<PageDrawing> = {}): PageDrawing => ({ scene: '{"elements":[{"id":"e"}]}', preview: SVG, x: -5, y: 20, w: 300, h: 200, ...extra });
-const page = (extra: Partial<Page> = {}): Page => ({ id: 'p', title: 'Sketch', groupId: null, tags: [], blocks: [], arrows: [], created: 1, updated: 1, rev: 0, ...extra });
+const page = (extra: Partial<Page> = {}): Page => ({ id: 'p', title: 'Sketch', groupId: null, blocks: [], arrows: [], created: 1, updated: 1, rev: 0, ...extra });
 
 async function save(s: NotesStorage, p: Page): Promise<Page> {
   const cur = await s.loadPage(p.id);
@@ -62,14 +62,14 @@ describe('page drawing', () => {
   });
 
   it('reads as no drawing from a record sent by an older app version', async () => {
-    const old = { id: 'old', etag: 'e1', deleted: false, title: 'Old', groupId: null, tags: [], blocks: [], arrows: [], created: 1, updated: 1 };
+    const old = { id: 'old', etag: 'e1', deleted: false, title: 'Old', groupId: null, blocks: [], arrows: [], created: 1, updated: 1 };
     await laptop.sync.applyRemoteIf('page', old as PageRecord, null);
     expect((await laptop.loadPage('old'))?.drawing ?? null).toBeNull();
   });
 
   it('keeps a page that only has a drawing from counting as blank', () => {
-    expect(isBlankPage({ title: '', tags: [], blocks: [], arrows: [], drawing: ink() })).toBe(false);
-    expect(isBlankPage({ title: '', tags: [], blocks: [], arrows: [], drawing: null })).toBe(true);
+    expect(isBlankPage({ title: '', blocks: [], arrows: [], drawing: ink() })).toBe(false);
+    expect(isBlankPage({ title: '', blocks: [], arrows: [], drawing: null })).toBe(true);
   });
 
   it('ignores an empty or damaged drawing', () => {
@@ -100,5 +100,23 @@ describe('keeping the chosen drawing tool', () => {
     expect(toolToLock('selection', { type: 'rectangle', locked: true })).toBeNull();
     expect(toolToLock('rectangle', { type: 'rectangle', locked: false })).toBeNull();
     expect(toolToLock('selection', { type: 'custom' })).toBeNull();
+  });
+});
+
+import { isUsableElement, sceneElements } from '../src/lib/drawing';
+
+describe('a saved drawing is cleaned before the drawing tools see it', () => {
+  const ok = { id: 'a', type: 'rectangle', x: 1, y: 2, width: 3, height: 4 };
+  const stroke = { id: 'b', type: 'freedraw', x: 0, y: 0, points: [[0, 0], [1, 2]] };
+  it('keeps good strokes', () => {
+    expect(sceneElements(JSON.stringify({ elements: [ok, stroke] }))).toEqual([ok, stroke]);
+  });
+  it('drops nulls, numbers, strokes without a position or id, and lines with broken points', () => {
+    const bad = [null, 7, 'x', { id: 'c', type: 'rectangle' }, { type: 'rectangle', x: 0, y: 0 }, { id: 'd', type: 'freedraw', x: 0, y: 0, points: 'garbage' }, { id: 'e', type: 'line', x: 0, y: 0, points: [[0]] }, { id: 'f', type: 'rectangle', x: NaN, y: 0 }];
+    expect(sceneElements(JSON.stringify({ elements: [ok, ...bad] }))).toEqual([ok]);
+    for (const b of bad) expect(isUsableElement(b)).toBe(false);
+  });
+  it('never throws, whatever the text is', () => {
+    for (const s of ['', 'not json', '{}', '{"elements":5}', 'null', '[]']) expect(sceneElements(s)).toEqual([]);
   });
 });

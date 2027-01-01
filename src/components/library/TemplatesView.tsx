@@ -8,6 +8,10 @@ import { chooseDailyTemplate, createPageFromTemplate, createTemplate, deleteTemp
 import { ask, confirmDanger, openMenu } from '../../store/ui';
 import { Icon } from '../ui/Icon';
 import { Thumbnail } from './Thumbnail';
+import { featureOn } from '../../store/features';
+import { isBuiltinTemplateId } from '../../lib/builtinTemplates';
+import { workspaceOf } from '../../lib/workspaces';
+import { setTemplateScope } from '../../store/workspaces';
 
 /* ---------------- Templates ---------------- */
 
@@ -30,7 +34,7 @@ export function TemplatesView() {
           </p>
         </div>
         <div className="controls">
-          <button className="btn primary" onClick={() => openTemplate(createTemplate().id)}>
+          <button className="btn primary keep-lbl" onClick={() => openTemplate(createTemplate().id)}>
             <Icon name="plus" size={16} />
             New template
           </button>
@@ -74,6 +78,9 @@ export const TemplateCard = memo(function TemplateCard({ template: t, isDaily }:
         },
       },
       { label: 'Duplicate', action: () => void duplicateTemplate(t.id) },
+      ...(featureOn('workspaces') && !isBuiltinTemplateId(t.id) && useNotes.getState().workspaces.length > 0
+        ? [workspaceOf(t) ? { label: 'Offer in every workspace', action: () => setTemplateScope(t.id, false) } : { label: 'Only in this workspace', action: () => setTemplateScope(t.id, true) }]
+        : []),
       { label: 'Use for daily pages', check: isDaily, action: () => chooseDailyTemplate(t.id) },
       { separator: true },
       {
@@ -104,7 +111,7 @@ export const TemplateCard = memo(function TemplateCard({ template: t, isDaily }:
         showMenu();
       }}
     >
-      <Thumbnail blocks={t.blocks} arrows={t.arrows} drawing={t.drawing} />
+      <Thumbnail blocks={t.blocks} arrows={t.arrows} drawing={t.drawing} sheet={t.sheet} />
       <button
         ref={menuRef}
         className="icon-btn card-menu"

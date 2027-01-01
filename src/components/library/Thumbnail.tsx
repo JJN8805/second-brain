@@ -1,9 +1,16 @@
+import { useNotes } from '../../store/notes';
+import { hasHeader, isFolded, isStyle, kindClass } from '../../lib/note';
+import { isCard } from '../../lib/pages';
+import { cardInitial, cardLabel, cardParts } from '../../lib/cards';
 import { memo, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import type { Arrow, Block, PageDrawing } from '../../types';
+import type { Arrow, Block, PageDrawing, Sheet } from '../../types';
+import { inkClipPath, inkOnSheet } from '../../lib/sheet';
+import { splitByDrawing } from '../../lib/layers';
 import { frameInk, tintVars } from '../../lib/colors';
 import { liveDrawing, svgSrc, unionBounds } from '../../lib/drawing';
 import { blockHeight, colorVar, isFixedHeight, sanitizeHtml } from '../../lib/util';
 import { routeBetween } from '../../lib/arrows';
+import { Picture } from '../blocks/Picture';
 import { hiddenBlockIds, paintOrder } from '../../lib/frames';
 import { useImageUrl } from '../../lib/useImageUrl';
 import { formatDuration } from '../../lib/media';
@@ -17,10 +24,13 @@ export const Thumbnail = memo(function Thumbnail({
   blocks,
   arrows = EMPTY_ARROWS,
   drawing,
+  sheet,
 }: {
   blocks: Block[];
   arrows?: Arrow[];
   drawing?: PageDrawing | null;
+  /** A finite page's edges: ink outside them is not shown. */
+  sheet?: Sheet | null;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState({ w: 0, h: 0 });
@@ -40,7 +50,8 @@ export const Thumbnail = memo(function Thumbnail({
   const ink = liveDrawing(drawing);
   const layout = useMemo(() => {
     const boxes = visible.map((b) => ({ x: b.x, y: b.y, w: b.w, h: blockHeight(b) }));
-    if (ink) boxes.push(ink);
+    const shown = ink && inkOnSheet(ink, sheet);
+    if (shown) boxes.push(shown);
     if (!boxes.length) return null;
     const { minX, minY, maxX, maxY } = unionBounds(boxes);
     return {
@@ -49,7 +60,34 @@ export const Thumbnail = memo(function Thumbnail({
       h: maxY - minY + PAD * 2,
       sorted: paintOrder(visible),
     };
-  }, [visible, ink]);
+  }, [visible, ink, sheet]);
+
+  const split = useMemo(() => (layout ? splitByDrawing(layout.sorted, blocks) : { below: [] as Block[], above: [] as Block[] }), [layout, blocks]);
+  type Lay = NonNullable<typeof layout>;
+  const boxEl = (b: Block, l: Lay) => (
+    <div
+      key={b.id}
+      className={`block b-${kindClass(b)}${isStyle(b, 'text') && b.fill ? ' fill' : ''}`}
+      style={{
+        left: b.x - l.minX + PAD,
+        top: b.y - l.minY + PAD,
+        width: b.w,
+        ...(isFixedHeight(b) || b.type === 'frame' || isFolded(b) ? { height: blockHeight(b) } : { minHeight: b.h }),
+        ...tintVars(b),
+      } as CSSProperties}
+    >
+      <StaticBody block={b} />
+    </div>
+  );
+  const inkEl = (d: PageDrawing, l: Lay) => (
+    <img
+      key="ink"
+      className="ink"
+      alt=""
+      src={svgSrc(d.preview)}
+      style={{ left: d.x - l.minX + PAD, top: d.y - l.minY + PAD, width: d.w, height: d.h, clipPath: sheet ? inkClipPath(d, sheet) : undefined }}
+    />
+  );
 
   let transform = 'scale(0)';
   if (layout && box.w) {
@@ -65,29 +103,10 @@ export const Thumbnail = memo(function Thumbnail({
         <div className="thumb-empty">Empty page</div>
       ) : (
         <div className="mini" style={{ width: layout.w, height: layout.h, transform }}>
-          {layout.sorted.map((b) => (
-            <div
-              key={b.id}
-              className={`block b-${b.type}${b.type === 'text' && b.fill ? ' fill' : ''}`}
-              style={{
-                left: b.x - layout.minX + PAD,
-                top: b.y - layout.minY + PAD,
-                width: b.w,
-                ...(isFixedHeight(b) || b.type === 'frame' ? { height: blockHeight(b) } : { minHeight: b.h }),
-                ...tintVars(b),
-              } as CSSProperties}
-            >
-              <StaticBody block={b} />
-            </div>
-          ))}
-          {ink && (
-            <img
-              className="ink"
-              alt=""
-              src={svgSrc(ink.preview)}
-              style={{ left: ink.x - layout.minX + PAD, top: ink.y - layout.minY + PAD, width: ink.w, height: ink.h }}
-            />
-          )}
+          {ink?.behind && inkEl(ink, layout)}
+          {(ink?.behind ? layout.sorted : split.below).map((b) => boxEl(b, layout))}
+          {ink && !ink.behind && inkEl(ink, layout)}
+          {!ink?.behind && split.above.map((b) => boxEl(b, layout))}
           {arrows.length > 0 && (
             <svg className="mini-arrows" aria-hidden="true">
               {arrows.map((a) => {
@@ -114,9 +133,25 @@ export const Thumbnail = memo(function Thumbnail({
 
 export function StaticBody({ block: b }: { block: Block }) {
   switch (b.type) {
-    case 'text':
-    case 'sticky':
-      return <div className="body prose" dangerouslySetInnerHTML={{ __html: sanitizeHtml(b.html) }} />;
+    case 'note':
+      if (b.style === 'code') {
+        return (
+          <div className="body">
+            <pre>{b.code ?? ''}</pre>
+          </div>
+        );
+      }
+      return (
+        <>
+          {hasHeader(b) && (
+            <div className="note-head static">
+              <span className="note-fold" aria-hidden="true"><span>▾</span></span>
+              <span className="note-title">{b.header}</span>
+            </div>
+          )}
+          {!isFolded(b) && <div className="body prose" dangerouslySetInnerHTML={{ __html: sanitizeHtml(b.html) }} />}
+        </>
+      );
     case 'checklist':
       return (
         <div className="body">
@@ -126,12 +161,6 @@ export function StaticBody({ block: b }: { block: Block }) {
               <div className="t">{i.text}</div>
             </div>
           ))}
-        </div>
-      );
-    case 'code':
-      return (
-        <div className="body">
-          <pre>{b.code}</pre>
         </div>
       );
     case 'table':
@@ -151,7 +180,7 @@ export function StaticBody({ block: b }: { block: Block }) {
         </div>
       );
     case 'image':
-      return <StaticImage imageId={b.imageId} />;
+      return <StaticImage imageId={b.imageId} video={b.video} />;
     case 'audio':
       return (
         <div className="body audio-body static-file">
@@ -162,6 +191,8 @@ export function StaticBody({ block: b }: { block: Block }) {
           <div className="static-bar" />
         </div>
       );
+    case 'card':
+      return <StaticCard cardId={b.cardId} />;
     case 'pdf':
       return (
         <div className="body pdf-body static-file">
@@ -184,7 +215,23 @@ export function StaticBody({ block: b }: { block: Block }) {
   }
 }
 
-function StaticImage({ imageId }: { imageId: string }) {
+function StaticImage({ imageId, video = false }: { imageId: string; video?: boolean }) {
   const url = useImageUrl(imageId);
-  return <div className="body">{url ? <img src={url} alt="" draggable={false} /> : <div className="missing" />}</div>;
+  return <div className="body">{url ? <Picture url={url} video={video} play="never" /> : <div className="missing" />}</div>;
+}
+
+/** A card on a page, as a still picture and label (page thumbnails, PNG and PDF export). */
+function StaticCard({ cardId }: { cardId: string }) {
+  const card = useNotes((s) => s.pages[cardId]);
+  const cover = card && isCard(card) ? cardParts(card).cover : null;
+  const url = useImageUrl(cover?.imageId ?? '');
+  if (!card || !isCard(card)) return <div className="body card-body"><div className="missing card-missing">Card not found</div></div>;
+  return (
+    <div className="body card-body">
+      <div className="ctile static-ctile">
+        <span className="ctile-cover">{url ? <Picture url={url} video={cover?.video} play="never" /> : <span className="ctile-initial" aria-hidden="true">{cardInitial(card)}</span>}</span>
+        <span className="ctile-label">{cardLabel(card)}</span>
+      </div>
+    </div>
+  );
 }

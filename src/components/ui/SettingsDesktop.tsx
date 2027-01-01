@@ -53,7 +53,7 @@ export function DesktopTab() {
           }}
         />
         <p>
-          Canvas Notes starts hidden with an icon in the system tray, and your widgets appear on the desktop. Closing the main window keeps it running there; choose Quit from the tray icon to stop it.
+          Second Brain starts hidden with an icon in the system tray, and your widgets appear on the desktop. Closing the main window keeps it running there; choose Quit from the tray icon to stop it.
         </p>
       </Section>
       <Section title="Widgets on my desktop">

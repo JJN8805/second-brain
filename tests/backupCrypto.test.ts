@@ -69,7 +69,7 @@ describe('an encrypted backup of a real library', () => {
   it('restores into another library with the right passphrase, and not without it', async () => {
     useDevice('enc-a');
     const a = await createTauriStorage();
-    await a.savePage({ id: 'p1', title: 'Private diary', groupId: null, tags: ['secret'], blocks: [], arrows: [], created: 1, updated: 1, rev: 0 });
+    await a.savePage({ id: 'p1', title: 'Private diary', groupId: null, blocks: [], arrows: [], created: 1, updated: 1, rev: 0 });
     const file = await encryptBackupText(JSON.stringify(await buildBackup(a)), 'hunter2');
     expect(file).not.toContain('Private diary');
 
@@ -78,6 +78,6 @@ describe('an encrypted backup of a real library', () => {
     await expect(decryptBackupText(file, 'hunter3')).rejects.toThrow(/Wrong passphrase/);
     const r = await restoreBackup(b, parseBackup(await decryptBackupText(file, 'hunter2')));
     expect(r.pages).toBe(1);
-    expect((await b.loadAll()).pages.find((p) => p.id === 'p1')).toMatchObject({ title: 'Private diary', tags: ['secret'] });
+    expect((await b.loadAll()).pages.find((p) => p.id === 'p1')).toMatchObject({ title: 'Private diary' });
   });
 });

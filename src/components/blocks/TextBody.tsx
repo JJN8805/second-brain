@@ -1,18 +1,27 @@
+import { COARSE } from '../../lib/touch';
 import { useEffect, useRef } from 'react';
-import { EditorContent, useEditor } from '@tiptap/react';
+import { EditorContent, useEditor, type Editor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { Placeholder } from '@tiptap/extensions';
-import type { StickyBlock, TextBlock } from '../../types';
+import { TaskItem, TaskList } from '@tiptap/extension-list';
+import type { NoteBlock } from '../../types';
 import { updateBlock } from '../../store/notes';
+import { emptyTextSpace, hasEmptyTextSpace } from '../../addons/store';
 import { addImages, imageFiles } from '../../store/images';
 import { canvasApi, editorRegistry, useCanvas } from '../../store/canvas';
 import { useCanvasCtx } from '../editor/context';
+import { richExtensions } from './richText';
+import { usePageSuggest } from './usePageSuggest';
 
 /** The rich-text editor of a text box, or of a sticky (which only offers bold, italic and bullets). */
-export function TextBody({ block }: { block: TextBlock | StickyBlock }) {
-  const sticky = block.type === 'sticky';
+export function TextBody({ block }: { block: NoteBlock }) {
+  const sticky = block.style === 'sticky';
   const { pageId } = useCanvasCtx();
+  const suggest = usePageSuggest(pageId);
+  const suggestRef = useRef(suggest);
+  suggestRef.current = suggest;
   // Handlers are created once with the editor, so read position through a ref.
+  const editorRef = useRef<Editor | null>(null);
   const latest = useRef(block);
   latest.current = block;
   const beside = () => ({ x: latest.current.x + latest.current.w + 24, y: latest.current.y });
@@ -30,13 +39,25 @@ export function TextBody({ block }: { block: TextBlock | StickyBlock }) {
               link: { openOnClick: false, autolink: true, linkOnPaste: true },
             },
       ),
-      Placeholder.configure({ placeholder: sticky ? 'Note…' : 'Type something…' }),
+      // Tick-box lists inside any note (the format bar's “To-do” button); the boxes are part of the note's text, so they sync and export with it.
+      TaskList,
+      TaskItem.configure({ nested: true }),
+      ...(sticky ? [] : richExtensions),
+      Placeholder.configure({ placeholder: COARSE ? (sticky ? 'Note…' : 'Type something…') : sticky ? 'Note… (/ for boxes)' : hasEmptyTextSpace() ? 'Type, / for boxes, or space for AI' : 'Type something, or / for boxes' }),
     ],
     content: block.html,
     immediatelyRender: true,
     shouldRerenderOnTransaction: false,
     editorProps: {
       attributes: { class: 'body prose', 'aria-label': sticky ? 'Sticky note' : 'Text box' },
+      // Space in an empty text box is offered to the add-ons ("Write with AI"); if one takes it, no space is typed.
+      handleKeyDown: (view, event) => {
+        if (!sticky && suggestRef.current.onKeyDown(view, event)) return true;
+        if (sticky || event.key !== ' ' || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return false;
+        if (view.state.doc.textContent !== '' || view.state.doc.childCount > 1) return false;
+        const ed = editorRef.current;
+        return !!ed && emptyTextSpace(ed);
+      },
       // Images pasted or dropped into a text box become their own image boxes beside it.
       handlePaste: (_view, event) => {
         if (sticky) return false;
@@ -55,12 +76,15 @@ export function TextBody({ block }: { block: TextBlock | StickyBlock }) {
       },
     },
     onUpdate: ({ editor: ed }) => {
-      updateBlock<TextBlock | StickyBlock>(pageId, block.id, (b) => {
+      updateBlock<NoteBlock>(pageId, block.id, (b) => {
         b.html = ed.getHTML();
       }, { history: { key: 'text:' + block.id } });
+      suggestRef.current.track(ed);
     },
+    onSelectionUpdate: ({ editor: ed }) => suggestRef.current.track(ed),
     onFocus: ({ editor: ed }) => useCanvas.setState({ activeEditor: ed }),
     onBlur: ({ editor: ed }) => {
+      suggestRef.current.close();
       window.setTimeout(() => {
         if (!ed.isFocused && useCanvas.getState().activeEditor === ed) useCanvas.setState({ activeEditor: null });
       }, 0);
@@ -69,6 +93,7 @@ export function TextBody({ block }: { block: TextBlock | StickyBlock }) {
 
   // Register for focusing new boxes; unregister on unmount.
   useEffect(() => {
+    editorRef.current = editor;
     if (!editor) return;
     editorRegistry.set(block.id, editor);
     return () => {
@@ -84,5 +109,10 @@ export function TextBody({ block }: { block: TextBlock | StickyBlock }) {
     }
   }, [editor, block.html]);
 
-  return <EditorContent editor={editor} className="text-editor" />;
+  return (
+    <>
+      <EditorContent editor={editor} className="text-editor" />
+      {suggest.popup}
+    </>
+  );
 }

@@ -7,12 +7,12 @@ import { history } from '../src/store/history';
 import { isTemplate, libraryPages, templatesOf } from '../src/lib/pages';
 import type { Block, Page } from '../src/types';
 
-const base = (extra: Partial<Page>): Page => ({ id: 'x', title: '', groupId: null, tags: [], blocks: [], arrows: [], created: 1, updated: 1, rev: 1, ...extra });
+const base = (extra: Partial<Page>): Page => ({ id: 'x', title: '', groupId: null, blocks: [], arrows: [], created: 1, updated: 1, rev: 1, ...extra });
 const blocks = (): Block[] => [
   { id: 'f', type: 'frame', x: 0, y: 0, w: 400, h: 300, z: 0, title: 'Agenda', color: 'teal', collapsed: false } as Block,
-  { id: 'a', type: 'text', x: 10, y: 40, w: 200, h: 40, z: 1, html: '<p>Notes</p>', frameId: 'f' } as Block,
+  { id: 'a', type: 'note', style: 'text', x: 10, y: 40, w: 200, h: 40, z: 1, html: '<p>Notes</p>', frameId: 'f' } as Block,
   { id: 'c', type: 'checklist', x: 10, y: 120, w: 200, h: 40, z: 2, items: [{ id: 'i1', text: 'Do it', done: false }], frameId: 'f' } as Block,
-  { id: 's', type: 'sticky', x: 300, y: 40, w: 200, h: 200, z: 3, html: '<p>Idea</p>', tint: 'pink' } as Block,
+  { id: 's', type: 'note', style: 'sticky', x: 300, y: 40, w: 200, h: 200, z: 3, html: '<p>Idea</p>', tint: 'pink' } as Block,
 ];
 const arrows = () => [{ id: 'ar', from: 'a', to: 's', heads: 'one' as const, style: 'solid' as const, z: 1 }];
 const pages = () => Object.values(useNotes.getState().pages);
@@ -24,7 +24,7 @@ beforeEach(() => {
   useNotes.setState({
     filter: { kind: 'all' },
     pages: {
-      src: base({ id: 'src', title: 'Planning', groupId: 'g', tags: ['work'], blocks: blocks(), arrows: arrows() }),
+      src: base({ id: 'src', title: 'Planning', groupId: 'g', blocks: blocks(), arrows: arrows() }),
       tpl: base({ id: 'tpl', kind: 'template', title: 'Meeting notes', color: 'blue', blocks: blocks(), arrows: arrows() }),
     },
   });
@@ -32,9 +32,9 @@ beforeEach(() => {
 });
 
 describe('saving a page as a template', () => {
-  it('keeps a template with the same layout, new ids, and none of the page’s group, tags or date', () => {
+  it('keeps a template with the same layout, new ids, and none of the page’s group or date', () => {
     const t = saveAsTemplate('src', 'Planning layout')!;
-    expect(t).toMatchObject({ kind: 'template', title: 'Planning layout', groupId: null, tags: [], dailyDate: null });
+    expect(t).toMatchObject({ kind: 'template', title: 'Planning layout', groupId: null, dailyDate: null });
     expect(t.id).not.toBe('src');
     expect(t.blocks).toHaveLength(4);
     expect(t.blocks.map((b) => b.id).some((id) => ['f', 'a', 'c', 's'].includes(id))).toBe(false);
@@ -93,9 +93,7 @@ describe('creating a page from a template', () => {
     expect(a.blocks.map((x) => x.id).some((id) => b.blocks.some((y) => y.id === id))).toBe(false);
   });
 
-  it('starts in the group and tags of the current library view, like a blank page', () => {
-    useNotes.setState({ filter: { kind: 'tag', tag: 'work' } });
-    expect(createPageFromTemplate('tpl')!.tags).toEqual(['work']);
+  it('starts in the group of the current library view, like a blank page', () => {
     useNotes.setState({ filter: { kind: 'group', id: 'g' } });
     expect(createPageFromTemplate('tpl')!.groupId).toBe('g');
   });

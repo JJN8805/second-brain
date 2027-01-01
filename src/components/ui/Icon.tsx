@@ -40,6 +40,13 @@ const PATHS = {
       <path d="M7.5 13.5h5M7.5 11h5" />
     </>
   ),
+  book: (
+    <>
+      <path d="M10 5.2C8.6 4.2 6.6 3.8 4 4v11c2.6-.2 4.6.2 6 1.2 1.4-1 3.4-1.4 6-1.2V4c-2.6-.2-4.6.2-6 1.2z" />
+      <path d="M10 5.2v10" />
+    </>
+  ),
+  chat: <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h9A1.5 1.5 0 0 1 16 5.5v6A1.5 1.5 0 0 1 14.5 13H9l-3.5 3v-3h0A1.5 1.5 0 0 1 4 11.5v-6z" />,
   sparkle: (
     <>
       <path d="M10 3l1.6 4.4L16 9l-4.4 1.6L10 15l-1.6-4.4L4 9l4.4-1.6L10 3z" />
@@ -79,6 +86,8 @@ const PATHS = {
       <path d="M13 13l3.5 3.5" />
     </>
   ),
+  star: <path d="M10 3l2.2 4.6 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5L2.8 8.3l5-.7z" />,
+  archive: <path d="M3 4.5h14v3.5H3zM4.2 8v7.5a1 1 0 001 1h9.6a1 1 0 001-1V8M8 11.2h4" />,
   sticky: <path d="M4 4h12v8l-4 4H4zM12 16v-4h4" />,
   frame: <rect x="3" y="3" width="14" height="14" rx="1.5" strokeDasharray="2.5 2" />,
   draw: <path d="M4 16l1-4L14 3l3 3-9 9-4 1zM12 5l3 3" />,
@@ -92,6 +101,26 @@ const PATHS = {
     <>
       <rect x="3" y="4.5" width="14" height="12.5" rx="1.8" />
       <path d="M3 8.5h14M7 3v3M13 3v3" />
+    </>
+  ),
+  widget: (
+    <>
+      <rect x="3.5" y="3.5" width="5.5" height="5.5" rx="1.3" />
+      <rect x="11" y="3.5" width="5.5" height="5.5" rx="1.3" />
+      <rect x="3.5" y="11" width="5.5" height="5.5" rx="1.3" />
+      <path d="M13.8 11v5.5M11 13.8h5.5" />
+    </>
+  ),
+  bell: (
+    <>
+      <path d="M5 14.5V9a5 5 0 0110 0v5.5l1.2 1.5H3.8z" />
+      <path d="M8.3 17.5a1.8 1.8 0 003.4 0" />
+    </>
+  ),
+  repeat: (
+    <>
+      <path d="M4 9.5V8a3 3 0 013-3h8.5M13.5 2.5L16 5l-2.5 2.5" />
+      <path d="M16 10.5V12a3 3 0 01-3 3H4.5M6.5 17.5L4 15l2.5-2.5" />
     </>
   ),
   today: (
@@ -117,12 +146,6 @@ const PATHS = {
   ),
   pages: <path d="M5 3h7l3.5 3.5V17H5zM12 3v3.5h3.5M7.5 10h5M7.5 13h5" />,
   folder: <path d="M3 6a1 1 0 0 1 1-1h4l2 2h6a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z" />,
-  tag: (
-    <>
-      <path d="M3 10.5V4h6.5l7.5 7.5-6 6z" />
-      <circle cx="6.8" cy="7.3" r="1" />
-    </>
-  ),
   outline: <path d="M4 5h12M7 10h9M10 15h6" />,
   graph: (
     <>
@@ -189,6 +212,147 @@ const PATHS = {
     </>
   ),
   chevron: <path d="M6 8l4 4 4-4" />,
+  sidebar: (
+    <>
+      <rect x="3" y="4" width="14" height="12" rx="1.5" />
+      <path d="M8 4v12" />
+    </>
+  ),
+  lock: (
+    <>
+      <rect x="4.5" y="9" width="11" height="7.5" rx="1.5" />
+      <path d="M7 9V6.5a3 3 0 016 0V9" />
+    </>
+  ),
+  map: (
+    <>
+      <rect x="3" y="4" width="14" height="12" rx="1.5" />
+      <rect x="9" y="9" width="6" height="5" rx="1" />
+    </>
+  ),
+  open: <path d="M8 4H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-3M11 4h5v5M16 4l-7 7" />,
+  scissors: (
+    <>
+      <circle cx="5.5" cy="14.5" r="2" />
+      <circle cx="5.5" cy="5.5" r="2" />
+      <path d="M7 7l9 7M7 13l9-7" />
+    </>
+  ),
+  clipboard: (
+    <>
+      <rect x="4.5" y="4" width="11" height="13" rx="1.5" />
+      <path d="M8 4V3h4v1M7.5 9h5M7.5 12.5h5" />
+    </>
+  ),
+  header: (
+    <>
+      <rect x="3" y="4" width="14" height="12" rx="1.5" />
+      <path d="M3 8h14M6 6h4" />
+    </>
+  ),
+  fill: (
+    <>
+      <rect x="3.5" y="4" width="13" height="12" rx="1.5" />
+      <path d="M6 7h8M6 10h8M6 13h5" />
+    </>
+  ),
+  branch: (
+    <>
+      <rect x="2.5" y="3" width="7" height="6" rx="1.2" />
+      <rect x="11" y="11" width="6.5" height="6" rx="1.2" />
+      <path d="M6 9v5h5" />
+    </>
+  ),
+  rowplus: (
+    <>
+      <rect x="3" y="3.5" width="14" height="7" rx="1.2" />
+      <path d="M3 7h14M10 13v4M8 15h4" />
+    </>
+  ),
+  rowminus: (
+    <>
+      <rect x="3" y="3.5" width="14" height="7" rx="1.2" />
+      <path d="M3 7h14M8 15h4" />
+    </>
+  ),
+  colplus: (
+    <>
+      <rect x="3.5" y="3" width="7" height="14" rx="1.2" />
+      <path d="M7 3v14M13 10h4M15 8v4" />
+    </>
+  ),
+  colminus: (
+    <>
+      <rect x="3.5" y="3" width="7" height="14" rx="1.2" />
+      <path d="M7 3v14M13 10h4" />
+    </>
+  ),
+  play: <path d="M7 4.5l9 5.5-9 5.5z" />,
+  pause: <path d="M7 4.5v11M13 4.5v11" />,
+  sound: <path d="M4 8h2.5L10 5v10l-3.5-3H4zM13 7.5a3.5 3.5 0 010 5M15 5.5a6.5 6.5 0 010 9" />,
+  bullets: <path d="M8 5.5h9M8 10h9M8 14.5h9M3.6 5.5h.01M3.6 10h.01M3.6 14.5h.01" />,
+  numbers: <path d="M8 5.5h9M8 10h9M8 14.5h9M3.5 4.5l1-.7v3.4M3 9.2h2l-2 2.6h2.2M3 14.2h2l-1 1 1 1H3" />,
+  quote: <path d="M4 7.5c0-1.4 1-2.5 2.6-2.8M4 7.5v3.5h3.5V7.5H4zM11 7.5c0-1.4 1-2.5 2.6-2.8M11 7.5v3.5h3.5V7.5H11z" />,
+  pointer: <path d="M5 3l11 6.5-5.2 1.3L8.6 16z" />,
+  bucket: (
+    <>
+      <path d="M4.5 10.5l5-6 5.5 5.5-5 5.5z" />
+      <path d="M16.2 12.6c.9 1.3 1.3 2.1 1.3 2.7a1.3 1.3 0 0 1-2.6 0c0-.6.4-1.4 1.3-2.7z" />
+    </>
+  ),
+  shapes: (
+    <>
+      <rect x="3" y="9" width="8" height="8" rx="1.2" />
+      <circle cx="13" cy="7" r="4" />
+    </>
+  ),
+  smile: (
+    <>
+      <circle cx="10" cy="10" r="7" />
+      <path d="M7 12c.8 1.2 1.7 1.7 3 1.7s2.2-.5 3-1.7M7.5 8v.6M12.5 8v.6" />
+    </>
+  ),
+  eraser: <path d="M4 13l7-7 5 5-5 5H7zM9 8l5 5M11 16h6" />,
+  insert: (
+    <>
+      <rect x="3" y="3" width="14" height="14" rx="2" />
+      <path d="M10 6.5v7M6.5 10h7" />
+    </>
+  ),
+  done: <path d="M4 10.5l4 4 8-9" />,
+  move: <path d="M10 3v14M3 10h14M7.5 5.5L10 3l2.5 2.5M7.5 14.5L10 17l2.5-2.5M5.5 7.5L3 10l2.5 2.5M14.5 7.5L17 10l-2.5 2.5" />,
+  unlock: (
+    <>
+      <rect x="4.5" y="9" width="11" height="7.5" rx="1.5" />
+      <path d="M7 9V6.5a3 3 0 015.6-1.5" />
+    </>
+  ),
+  rename: <path d="M3 15.5h14M5 12l7.5-7.5 3 3L8 15H5z" />,
+  eye: (
+    <>
+      <path d="M2 10s3-5.5 8-5.5S18 10 18 10s-3 5.5-8 5.5S2 10 2 10z" />
+      <circle cx="10" cy="10" r="2.3" />
+    </>
+  ),
+  swap: <path d="M4 7h11M12 4l3 3-3 3M16 13H5M8 10l-3 3 3 3" />,
+  swatch: (
+    <>
+      <circle cx="10" cy="10" r="6.5" />
+      <path d="M10 3.5v13M3.5 10h13" />
+    </>
+  ),
+  focus: (
+    <>
+      <path d="M3.5 7V4.5H6M14 4.5h2.5V7M16.5 13v2.5H14M6 15.5H3.5V13" />
+    </>
+  ),
+  workspace: (
+    <>
+      <rect x="3" y="4" width="6.5" height="5.5" rx="1.2" />
+      <rect x="10.5" y="4" width="6.5" height="5.5" rx="1.2" />
+      <rect x="3" y="10.5" width="14" height="5.5" rx="1.2" />
+    </>
+  ),
 } as const;
 
 export type IconName = keyof typeof PATHS | 'more' | 'grip';

@@ -148,7 +148,7 @@ fn client_request(url: &str, code: &str, body: String) -> Result<String, String>
         Err(ureq::Error::Status(503, _)) => Err("Phone sync is turned off on the laptop.".into()),
         Err(ureq::Error::Status(code, _)) => Err(format!("The laptop answered with error {code}.")),
         Err(ureq::Error::Transport(t)) => Err(format!(
-            "Couldn't reach the laptop. Check that Canvas Notes is open on it, phone sync is on, and both are on the same Wi-Fi. ({t})"
+            "Couldn't reach the laptop. Check that Second Brain is open on it, phone sync is on, and both are on the same Wi-Fi. ({t})"
         )),
     }
 }
@@ -232,7 +232,7 @@ mod server {
             *r.key.lock().unwrap() = key;
         } else {
             let server = tiny_http::Server::http(("0.0.0.0", PORT)).map_err(|e| {
-                format!("Couldn't open port {PORT} for phone sync. Is another copy of Canvas Notes running? ({e})")
+                format!("Couldn't open port {PORT} for phone sync. Is another copy of Second Brain running? ({e})")
             })?;
             let server = Arc::new(server);
             let key = Arc::new(Mutex::new(key));
@@ -283,7 +283,7 @@ mod server {
         replay: &ReplayGuard,
     ) {
         if req.method() != &tiny_http::Method::Post || req.url() != "/v1" {
-            return respond_text(req, 404, "Canvas Notes sync");
+            return respond_text(req, 404, "Second Brain sync");
         }
         let mut buf = Vec::new();
         if req.as_reader().take(MAX_BODY + 1).read_to_end(&mut buf).is_err() || buf.len() as u64 > MAX_BODY {

@@ -1,20 +1,29 @@
+import { isCard, kindOf } from '../lib/pages';
+import { buildSite, type SiteEntry } from '../lib/staticSite';
+import { isStyle, kindClass } from '../lib/note';
+import { cardLabel, cardParts, cardText } from '../lib/cards';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import TurndownService from 'turndown';
 import { zipSync } from 'fflate';
-import type { Arrow, AudioBlock, Block, ChecklistBlock, CodeBlock, ImageBlock, Page, PageDrawing, PdfBlock, StickyBlock, TableBlock, TextBlock } from '../types';
+import type { Arrow, AudioBlock, Block, CardBlock, ChecklistBlock, ImageBlock, Page, PdfBlock, TableBlock } from '../types';
 import { tintVars } from '../lib/colors';
 import { liveDrawing, svgSrc, unionBounds } from '../lib/drawing';
+import { inkOnSheet } from '../lib/sheet';
+import { splitByDrawing } from '../lib/layers';
 import { BLOCK_LABEL, blockHeight, blockText, isFixedHeight } from '../lib/util';
 import { hiddenBlockIds, paintOrder } from '../lib/frames';
 import { routeBetween, type Rect as ArrowRect } from '../lib/arrows';
 import { getStorage, useNotes } from '../store/notes';
+import { pageApp } from '../lib/office/app';
 import { toast } from '../store/ui';
 import { isTauri } from '../storage';
 import { base64ToBytes } from '../storage/types';
+import { VIDEO_EXT } from '../storage/validate';
 import { StaticBody } from '../components/library/Thumbnail';
 
-export type ExportFormat = 'markdown' | 'pdf' | 'png';
+import { diagramMarkdown, mathMarkdown } from '../lib/office/mathText';
+export type ExportFormat = 'markdown' | 'pdf' | 'png' | 'xlsx' | 'docx' | 'canvas';
 
 const PAD = 48;
 
@@ -22,7 +31,7 @@ const PAD = 48;
 /* Picture of the page (PNG and PDF)                                   */
 /* ------------------------------------------------------------------ */
 
-function bounds(blocks: Block[], drawing: PageDrawing | null) {
+function bounds(blocks: Block[], drawing: { x: number; y: number; w: number; h: number } | null) {
   const boxes = blocks.map((b) => ({ x: b.x, y: b.y, w: b.w, h: blockHeight(b) }));
   if (drawing) boxes.push(drawing);
   if (!boxes.length) return { x: 0, y: 0, w: 800, h: 500 };
@@ -39,8 +48,13 @@ export async function renderPage(page: Page, maxScale = 2): Promise<{ canvas: HT
   // Boxes hidden behind a collapsed frame (and their arrows, below) are left out of exports too.
   const hidden = hiddenBlockIds(page.blocks);
   const visible = page.blocks.filter((b) => !hidden.has(b.id));
-  const ink = liveDrawing(page.drawing);
+  const drawn = liveDrawing(page.drawing);
+  const ink = drawn && inkOnSheet(drawn, page.sheet); // the part of the ink on the page; outside a finite page's edges it is not shown, so not exported either
   const box = bounds(visible, ink);
+  // The drawing is a layer among the boxes: behind all of them, or over every box that is not marked as over it.
+  const split = splitByDrawing(paintOrder(visible), visible);
+  const over = new Set(split.above.map((b) => b.id));
+  const stacked = drawn?.behind ? paintOrder(visible) : [...split.below, ...split.above];
   const host = document.createElement('div');
   host.className = 'export-root';
   host.style.cssText = `position:fixed;left:-100000px;top:0;width:${box.w}px;height:${box.h}px;`;
@@ -50,10 +64,11 @@ export async function renderPage(page: Page, maxScale = 2): Promise<{ canvas: HT
     flushSync(() =>
       root.render(
         <div className="export-page" style={{ width: box.w, height: box.h }}>
-          {paintOrder(visible).map((b) => (
+          {stacked.map((b) => (
             <div
               key={b.id}
-              className={`block b-${b.type}${b.type === 'text' && b.fill ? ' fill' : ''}`}
+              data-over={!drawn?.behind && over.has(b.id) ? '1' : undefined}
+              className={`block b-${kindClass(b)}${isStyle(b, 'text') && b.fill ? ' fill' : ''}`}
               style={{
                 left: b.x - box.x,
                 top: b.y - box.y,
@@ -71,7 +86,12 @@ export async function renderPage(page: Page, maxScale = 2): Promise<{ canvas: HT
 
     // Wait for fonts and for every image to arrive and decode.
     await document.fonts.ready;
-    const expected = visible.filter((b) => b.type === 'image').length;
+    // Pictures to wait for: picture boxes, and the covers of cards shown on the page.
+    const expected = visible.filter((b) => {
+      if (b.type === 'image') return true;
+      const card = b.type === 'card' ? useNotes.getState().pages[b.cardId] : undefined;
+      return !!card && isCard(card) && !!cardParts(card).cover;
+    }).length;
     const deadline = Date.now() + 8000;
     while (host.querySelectorAll('img').length < expected && Date.now() < deadline) await new Promise((r) => setTimeout(r, 50));
     await Promise.all(Array.from(host.querySelectorAll('img')).map((img) => img.decode().catch(() => undefined)));
@@ -91,7 +111,25 @@ export async function renderPage(page: Page, maxScale = 2): Promise<{ canvas: HT
     // html-to-image; pictures are drawn directly, because WebKit (the Linux
     // desktop app) leaves images out of html-to-image's output.
     const fontEmbedCSS = await getFontEmbedCSS(node).catch(() => '');
+    let inkDone = false;
+    const drawInk = async () => {
+      inkDone = true;
+      if (!ink || !drawn) return;
+      // Drawn directly like pictures, for the same WebKit reason.
+      const pic = new Image();
+      pic.src = svgSrc(drawn.preview);
+      if (await pic.decode().then(() => true, () => false)) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(ink.x - box.x, ink.y - box.y, ink.w, ink.h);
+        ctx.clip(); // `ink` is the part on the sheet; the picture is the whole drawing
+        ctx.drawImage(pic, drawn.x - box.x, drawn.y - box.y, drawn.w, drawn.h);
+        ctx.restore();
+      }
+    };
+    if (drawn?.behind) await drawInk();
     for (const el of Array.from(node.children) as HTMLElement[]) {
+      if (!inkDone && el.dataset.over) await drawInk(); // the boxes marked as over the drawing come after it
       const x = el.offsetLeft, y = el.offsetTop, w = el.offsetWidth, h = el.offsetHeight;
       const img = el.classList.contains('b-image') ? el.querySelector('img') : null;
       if (el.classList.contains('b-image')) {
@@ -111,16 +149,12 @@ export async function renderPage(page: Page, maxScale = 2): Promise<{ canvas: HT
         el.style.cssText = saved;
       }
     }
+    if (!inkDone) await drawInk(); // over every box that is not marked as over it, as on the canvas
+    // Arrows sit above everything, as on the canvas.
     for (const a of page.arrows) {
       const fromB = visible.find((bl) => bl.id === a.from);
       const toB = visible.find((bl) => bl.id === a.to);
       if (fromB && toB) drawArrow(ctx, a, fromB, toB, box);
-    }
-    if (ink) {
-      // Drawn directly like pictures, for the same WebKit reason. The ink sits above the boxes, as on the canvas.
-      const pic = new Image();
-      pic.src = svgSrc(ink.preview);
-      if (await pic.decode().then(() => true, () => false)) ctx.drawImage(pic, ink.x - box.x, ink.y - box.y, ink.w, ink.h);
     }
     return { canvas, width: box.w, height: box.h };
   } finally {
@@ -261,10 +295,33 @@ export function jpegToPdf(jpeg: Uint8Array, pixelWidth: number, pixelHeight: num
 /* ------------------------------------------------------------------ */
 
 let turndown: TurndownService | null = null;
-function htmlToMarkdown(html: string): string {
+export function htmlToMarkdown(html: string): string {
   if (!turndown) {
     turndown = new TurndownService({ headingStyle: 'atx', codeBlockStyle: 'fenced', bulletListMarker: '-', emDelimiter: '*' });
     turndown.addRule('strike', { filter: ['s', 'del'], replacement: (c) => `~~${c}~~` });
+    // A tick-box line of a note: "- [x] text".
+    turndown.addRule('taskItem', {
+      filter: (node) => node.nodeName === 'LI' && node.getAttribute('data-type') === 'taskItem',
+      replacement: (content, node) => `- [${(node as Element).getAttribute('data-checked') === 'true' ? 'x' : ' '}] ${content.trim().replace(/\n+/g, '\n  ')}\n`,
+    });
+    // A table of a script page becomes a Markdown table; the contents list and a button have no words of their own worth keeping.
+    turndown.addRule('table', {
+      filter: ['table'],
+      replacement: (_c, node) => {
+        const rows = Array.from((node as Element).querySelectorAll('tr')).map((tr) => Array.from(tr.children).map((c) => (c.textContent ?? '').replace(/\s+/g, ' ').replace(/\|/g, '\\|').trim()));
+        if (!rows.length) return '';
+        const width = Math.max(...rows.map((r) => r.length));
+        const line = (r: string[]) => `| ${Array.from({ length: width }, (_, i) => r[i] ?? '').join(' | ')} |`;
+        return `\n\n${[line(rows[0]), line(Array(width).fill('---')), ...rows.slice(1).map(line)].join('\n')}\n\n`;
+      },
+    });
+    turndown.addRule('scriptSkips', { filter: (node) => node.nodeName === 'DIV' && (node.hasAttribute('data-toc') || node.hasAttribute('data-button')), replacement: () => '' });
+    turndown.addRule('math', { filter: (node) => node.nodeName === 'DIV' && node.hasAttribute('data-math'), replacement: (_c, node) => mathMarkdown((node as Element).getAttribute('data-math') ?? '') });
+    turndown.addRule('diagram', { filter: (node) => node.nodeName === 'DIV' && node.hasAttribute('data-diagram'), replacement: (_c, node) => diagramMarkdown((node as Element).getAttribute('data-diagram') ?? '') });
+    turndown.addRule('bookmark', {
+      filter: (node) => node.nodeName === 'DIV' && node.hasAttribute('data-bookmark'),
+      replacement: (_c, node) => { const el = node as Element; const url = el.getAttribute('data-url') ?? ''; return /^https?:\/\//i.test(url) ? `\n\n[${(el.getAttribute('data-title') || url).replace(/[\[\]]/g, '')}](${url})\n\n` : ''; },
+    });
     turndown.addRule('underline', { filter: ['u'], replacement: (c) => `<u>${c}</u>` });
   }
   return turndown.turndown(html).trim();
@@ -288,36 +345,38 @@ export function readingOrder(blocks: Block[]): Block[] {
  *  maps to heading depth) followed by its own contents, recursively; other blocks go
  *  through the normal per-type rendering. `all` is the full (visible) block list, used
  *  to look up each frame's direct children. */
-function blocksToMarkdown(blocks: Block[], all: Block[], imagePath: (b: ImageBlock) => string, headingDepth: number, out: string[], filePath: (b: AudioBlock | PdfBlock) => string = () => '') {
+function blocksToMarkdown(blocks: Block[], all: Block[], imagePath: (b: ImageBlock) => string, headingDepth: number, out: string[], filePath: (b: AudioBlock | PdfBlock) => string = () => '', cardOf: (b: CardBlock) => { label: string; text: string } | null = () => null) {
   for (const b of readingOrder(blocks)) {
     if (b.type === 'frame') {
       out.push(`${'#'.repeat(Math.min(headingDepth, 6))} ${b.title || 'Frame'}`);
-      blocksToMarkdown(all.filter((x) => x.frameId === b.id), all, imagePath, headingDepth + 1, out, filePath);
+      blocksToMarkdown(all.filter((x) => x.frameId === b.id), all, imagePath, headingDepth + 1, out, filePath, cardOf);
       continue;
     }
     switch (b.type) {
-      case 'text': {
-        const md = htmlToMarkdown((b as TextBlock).html);
-        if (md) out.push(md);
-        break;
-      }
-      case 'sticky': {
-        // A note: a blockquote line, with its colour kept in a comment so it survives a round trip.
-        const text = htmlToMarkdown((b as StickyBlock).html);
-        if (!text) break;
-        const lines = text.split('\n').map((l, i) => (i === 0 ? `> 📝 ${l}` : `> ${l}`));
+      case 'note': {
+        if (b.style === 'code') {
+          const code = b.code ?? '';
+          const fence = code.includes('```') ? '````' : '```';
+          out.push(`${fence}\n${code}\n${fence}`);
+          break;
+        }
+        const md = htmlToMarkdown(b.html);
+        if (b.style === 'text') {
+          // A header becomes a bold line above the text (a heading would clash with the frame headings around it).
+          if (b.header) out.push(`**${b.header.replace(/\*/g, '\\*')}**`);
+          if (md) out.push(md);
+          break;
+        }
+        // A sticky: a blockquote line, with its colour kept in a comment so it survives a round trip. Its header is the bold first line.
+        const head = b.header ? `**${b.header.replace(/\*/g, '\\*')}**` : '';
+        if (!md && !head) break;
+        const lines = [head, ...(md ? md.split('\n') : [])].filter((l, i) => i > 0 || l).map((l, i) => (i === 0 ? `> 📝 ${l}` : `> ${l}`));
         out.push((b.tint ? `<!-- sticky color: ${b.tint} -->\n` : '') + lines.join('\n'));
         break;
       }
       case 'checklist':
         out.push((b as ChecklistBlock).items.map((i) => `- [${i.done ? 'x' : ' '}] ${i.text}`).join('\n'));
         break;
-      case 'code': {
-        const code = (b as CodeBlock).code;
-        const fence = code.includes('```') ? '````' : '```';
-        out.push(`${fence}\n${code}\n${fence}`);
-        break;
-      }
       case 'table': {
         const rows = (b as TableBlock).rows;
         if (!rows.length) break;
@@ -329,7 +388,15 @@ function blocksToMarkdown(blocks: Block[], all: Block[], imagePath: (b: ImageBlo
       }
       case 'image': {
         const img = b as ImageBlock;
-        out.push(`![${(img.alt ?? '').replace(/[[\]]/g, '')}](${imagePath(img)})`);
+        const alt = (img.alt ?? '').replace(/[[\]]/g, '');
+        out.push(img.video ? `[🎬 ${alt || 'Video'}](${imagePath(img)})` : `![${alt}](${imagePath(img)})`); // a video is a link (Markdown has no video)
+        break;
+      }
+      case 'card': {
+        // The card's label and details as a quote; its picture is not part of the page's export.
+        const c = cardOf(b as CardBlock);
+        if (!c) break;
+        out.push([`> 🗂️ **${c.label.replace(/[*_`]/g, '')}**`, ...c.text.split('\n').filter((l) => l.trim()).map((l) => `> ${l}`)].join('\n'));
         break;
       }
       case 'audio':
@@ -344,13 +411,12 @@ function blocksToMarkdown(blocks: Block[], all: Block[], imagePath: (b: ImageBlo
   }
 }
 
-export function pageToMarkdown(page: Page, imagePath: (b: ImageBlock) => string, drawingPath = '', filePath: (b: AudioBlock | PdfBlock) => string = () => ''): string {
+export function pageToMarkdown(page: Page, imagePath: (b: ImageBlock) => string, drawingPath = '', filePath: (b: AudioBlock | PdfBlock) => string = () => '', cardOf: (b: CardBlock) => { label: string; text: string } | null = () => null): string {
   const out: string[] = [`# ${page.title || 'Untitled'}`];
-  if (page.tags.length) out.push(page.tags.map((t) => `#${t}`).join(' '));
   // Boxes hidden behind a collapsed frame (and their arrows, below) are left out of exports too.
   const hidden = hiddenBlockIds(page.blocks);
   const visible = page.blocks.filter((b) => !hidden.has(b.id));
-  blocksToMarkdown(visible.filter((b) => !b.frameId), visible, imagePath, 2, out, filePath);
+  blocksToMarkdown(visible.filter((b) => !b.frameId), visible, imagePath, 2, out, filePath, cardOf);
   if (drawingPath && liveDrawing(page.drawing)) out.push(`![Drawing](${drawingPath})`);
   const visibleIds = new Set(visible.map((b) => b.id));
   const arrows = page.arrows.filter((a) => visibleIds.has(a.from) && visibleIds.has(a.to));
@@ -378,7 +444,13 @@ export function pageToMarkdown(page: Page, imagePath: (b: ImageBlock) => string,
 
 const EXT: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/svg+xml': 'svg', 'image/avif': 'avif' };
 
-const FILE_EXTS: Record<string, string> = { ...EXT, 'application/pdf': 'pdf', 'audio/mpeg': 'mp3', 'audio/mp4': 'm4a', 'audio/aac': 'aac', 'audio/ogg': 'ogg', 'audio/opus': 'opus', 'audio/wav': 'wav', 'audio/webm': 'weba', 'audio/flac': 'flac' };
+/** A card box's label and details, read from the card it points at. */
+function cardInfo(b: CardBlock): { label: string; text: string } | null {
+  const p = useNotes.getState().pages[b.cardId];
+  return p && isCard(p) ? { label: cardLabel(p), text: cardText(p) } : null;
+}
+
+const FILE_EXTS: Record<string, string> = { ...EXT, ...VIDEO_EXT, 'application/pdf': 'pdf', 'audio/mpeg': 'mp3', 'audio/mp4': 'm4a', 'audio/aac': 'aac', 'audio/ogg': 'ogg', 'audio/opus': 'opus', 'audio/wav': 'wav', 'audio/webm': 'weba', 'audio/flac': 'flac' };
 
 /** Markdown file, or a zip with the Markdown, an images/ folder and a files/ folder (audio, PDFs) when the page has any. */
 async function markdownExport(page: Page): Promise<{ bytes: Uint8Array<ArrayBuffer>; ext: 'md' | 'zip' }> {
@@ -387,7 +459,7 @@ async function markdownExport(page: Page): Promise<{ bytes: Uint8Array<ArrayBuff
   const fileBlocks = page.blocks.filter((b): b is AudioBlock | PdfBlock => (b.type === 'audio' || b.type === 'pdf') && !hidden.has(b.id));
   const ink = liveDrawing(page.drawing);
   const enc = new TextEncoder();
-  if (!imageBlocks.length && !fileBlocks.length && !ink) return { bytes: toArrayBufferBytes(enc.encode(pageToMarkdown(page, () => ''))), ext: 'md' };
+  if (!imageBlocks.length && !fileBlocks.length && !ink) return { bytes: toArrayBufferBytes(enc.encode(pageToMarkdown(page, () => '', '', () => '', cardInfo))), ext: 'md' };
 
   const files: Record<string, Uint8Array> = {};
   const names = new Map<string, string>();
@@ -395,7 +467,7 @@ async function markdownExport(page: Page): Promise<{ bytes: Uint8Array<ArrayBuff
     if (names.has(b.imageId)) continue;
     const img = await getStorage().sync.readImage(b.imageId);
     if (!img) continue;
-    const name = `images/${b.imageId}.${EXT[img.mime] ?? 'png'}`;
+    const name = `images/${b.imageId}.${EXT[img.mime] ?? VIDEO_EXT[img.mime] ?? 'png'}`; // a card's cover can be a video
     names.set(b.imageId, name);
     files[name] = base64ToBytes(img.data);
   }
@@ -412,7 +484,7 @@ async function markdownExport(page: Page): Promise<{ bytes: Uint8Array<ArrayBuff
   if (ink) files['images/drawing.svg'] = enc.encode(ink.preview);
   const base = fileBase(page);
   files[`${base}.md`] = enc.encode(
-    pageToMarkdown(page, (b) => names.get(b.imageId) ?? '', ink ? 'images/drawing.svg' : '', (b) => fileNames.get(b.fileId) ?? ''),
+    pageToMarkdown(page, (b) => names.get(b.imageId) ?? '', ink ? 'images/drawing.svg' : '', (b) => fileNames.get(b.fileId) ?? '', cardInfo),
   );
   return { bytes: toArrayBufferBytes(zipSync(files, { level: 6 })), ext: 'zip' };
 }
@@ -436,8 +508,12 @@ const FILTERS: Record<string, { name: string; extensions: string[]; mime: string
   md: { name: 'Markdown', extensions: ['md'], mime: 'text/markdown' },
   zip: { name: 'Zip archive', extensions: ['zip'], mime: 'application/zip' },
   pdf: { name: 'PDF', extensions: ['pdf'], mime: 'application/pdf' },
-  json: { name: 'Canvas Notes backup', extensions: ['json'], mime: 'application/json' },
+  json: { name: 'Second Brain backup', extensions: ['json'], mime: 'application/json' },
   png: { name: 'PNG image', extensions: ['png'], mime: 'image/png' },
+  xlsx: { name: 'Excel workbook', extensions: ['xlsx'], mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
+  canvas: { name: 'JSON Canvas', extensions: ['canvas'], mime: 'application/json' },
+  txt: { name: 'Plain text', extensions: ['txt'], mime: 'text/plain' },
+  docx: { name: 'Word document', extensions: ['docx'], mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' },
 };
 
 /** Asks where to save, then writes the file. Returns false if cancelled. */
@@ -482,12 +558,23 @@ export async function exportPage(pageId: string, format: ExportFormat) {
   const page = useNotes.getState().pages[pageId];
   if (!page || busy) return;
   busy = true;
-  const label = format === 'markdown' ? 'Markdown' : format.toUpperCase();
+  const label = format === 'canvas' ? 'JSON Canvas' : format === 'markdown' ? 'Markdown' : format === 'xlsx' ? 'Excel' : format === 'docx' ? 'Word' : format.toUpperCase();
   try {
     let bytes: Uint8Array<ArrayBuffer>;
     let ext: string;
-    if (format === 'markdown') {
+    if (format === 'canvas') {
+      const { pageToJsonCanvas } = await import('../lib/jsonCanvas');
+      const doc = pageToJsonCanvas(page, { markdown: htmlToMarkdown, filePath: () => '' });
+      bytes = toArrayBufferBytes(new TextEncoder().encode(JSON.stringify(doc, null, 2)));
+      ext = 'canvas';
+    } else if (format === 'markdown') {
       ({ bytes, ext } = await markdownExport(page));
+    } else if (format === 'xlsx' || format === 'docx') {
+      const { pageToDocx, pageToXlsx } = await import('./officeExport');
+      const made = format === 'xlsx' ? pageToXlsx(page) : pageToDocx(page);
+      if (!made) throw new Error(format === 'xlsx' ? 'This page is not a spreadsheet.' : 'This page is not a document.');
+      bytes = made;
+      ext = format;
     } else {
       toast(`Preparing ${label}…`, undefined, 2500);
       const { canvas, width, height } = await renderPage(page);
@@ -510,8 +597,87 @@ export async function exportPage(pageId: string, format: ExportFormat) {
   }
 }
 
-export const EXPORT_ITEMS = (pageId: string) => [
-  { label: 'Markdown (.md)', action: () => void exportPage(pageId, 'markdown') },
-  { label: 'PDF', action: () => void exportPage(pageId, 'pdf') },
-  { label: 'PNG image', action: () => void exportPage(pageId, 'png') },
-];
+/**
+ * The files of a book of notes: one Markdown file per page (or a small website), an index, and the pictures, recordings and PDFs the
+ * pages use shared in `images/` and `files/`. Paths start with `prefix` (a folder name ending in "/", or ''). Shared by the zip export
+ * and the mirror folder.
+ */
+export async function collectMarkdownFiles(pages: readonly Page[], label: string, as: 'markdown' | 'site' = 'markdown', prefix = ''): Promise<Record<string, Uint8Array>> {
+  const enc = new TextEncoder();
+  const files: Record<string, Uint8Array> = {};
+  const images = new Map<string, string>();
+  const others = new Map<string, string>();
+  const used = new Set<string>();
+  const index: string[] = [`# ${label}`, ''];
+  const site: SiteEntry[] = [];
+  for (const page of pages) {
+    const hidden = hiddenBlockIds(page.blocks);
+    for (const b of page.blocks) {
+      if (hidden.has(b.id)) continue;
+      if (b.type === 'image' && !images.has(b.imageId)) {
+        const img = await getStorage().sync.readImage(b.imageId);
+        if (!img) continue;
+        const name = `images/${b.imageId}.${EXT[img.mime] ?? VIDEO_EXT[img.mime] ?? 'png'}`;
+        images.set(b.imageId, name);
+        files[prefix + name] = base64ToBytes(img.data);
+      } else if ((b.type === 'audio' || b.type === 'pdf') && !others.has(b.fileId)) {
+        const f = await getStorage().sync.readImage(b.fileId);
+        if (!f) continue;
+        const name = `files/${b.fileId}.${FILE_EXTS[f.mime] ?? 'bin'}`;
+        others.set(b.fileId, name);
+        files[prefix + name] = base64ToBytes(f.data);
+      }
+    }
+    const ink = liveDrawing(page.drawing);
+    const drawing = ink ? `images/${page.id}-drawing.svg` : '';
+    if (ink) files[prefix + drawing] = enc.encode(ink.preview);
+    let base = fileBase(page);
+    for (let n = 2; used.has(base.toLowerCase()); n++) base = `${fileBase(page)} (${n})`;
+    used.add(base.toLowerCase());
+    const md = pageToMarkdown(page, (b) => images.get(b.imageId) ?? '', drawing, (b) => others.get(b.fileId) ?? '', cardInfo);
+    if (as === 'site') site.push({ slug: base, title: page.title.trim() || 'Untitled', markdown: md });
+    else files[`${prefix}${base}.md`] = enc.encode(md);
+    index.push(`- [${page.title.trim() || 'Untitled'}](${encodeURI(base)}.md)`);
+  }
+  if (as === 'site') for (const [path, text] of Object.entries(buildSite(site, label))) files[prefix + path] = enc.encode(text);
+  else files[`${prefix}index.md`] = enc.encode(index.join('\n') + '\n');
+  return files;
+}
+
+/** The pages a book of notes holds: no templates and nothing put away in the Archive, by title. */
+export const exportablePages = (pages: readonly Page[]): Page[] =>
+  pages.filter((p) => kindOf(p) !== 'template' && !p.archived).sort((a, b) => (a.title || 'Untitled').localeCompare(b.title || 'Untitled'));
+
+export async function exportWorkspaceMarkdown(workspaceLabel: string, as: 'markdown' | 'site' = 'markdown') {
+  if (busy) return;
+  busy = true;
+  try {
+    const pages = exportablePages(Object.values(useNotes.getState().pages));
+    if (!pages.length) {
+      toast('This workspace has no pages to export yet.');
+      return;
+    }
+    const files = await collectMarkdownFiles(pages, workspaceLabel, as);
+    const day = new Date().toISOString().slice(0, 10);
+    const saved = await saveBytes(`${workspaceLabel.replace(/[^A-Za-z0-9_-]+/g, '-').toLowerCase() || 'workspace'}-${as === 'site' ? 'website' : 'markdown'}-${day}`, 'zip', toArrayBufferBytes(zipSync(files, { level: 6 })));
+    if (saved) toast(`Saved ${pages.length} page${pages.length === 1 ? '' : 's'} as ${as === 'site' ? 'a website (open index.html)' : 'Markdown'} to ${saved}`);
+  } catch (e) {
+    console.error(e);
+    toast(`Couldn’t export the workspace: ${e instanceof Error ? e.message : String(e)}`);
+  } finally {
+    busy = false;
+  }
+}
+
+export const EXPORT_ITEMS = (pageId: string) => {
+  const app = pageApp(useNotes.getState().pages[pageId]);
+  return [
+    // A Workspace spreadsheet or document can also leave as the file Excel or Word opens.
+    ...(app === 'sheet' ? [{ label: 'Excel workbook (.xlsx)', action: () => void exportPage(pageId, 'xlsx') }] : []),
+    ...(app === 'doc' ? [{ label: 'Word document (.docx)', action: () => void exportPage(pageId, 'docx') }] : []),
+    { label: 'Markdown (.md)', action: () => void exportPage(pageId, 'markdown') },
+    { label: 'PDF', action: () => void exportPage(pageId, 'pdf') },
+    { label: 'PNG image', action: () => void exportPage(pageId, 'png') },
+    ...(!app ? [{ label: 'JSON Canvas (.canvas)', action: () => void exportPage(pageId, 'canvas') }] : []),
+  ];
+};

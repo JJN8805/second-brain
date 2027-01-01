@@ -42,7 +42,7 @@ const send = <T,>(req: SyncRequest): Promise<T> =>
 const sync = () => syncWithLaptop(phone.sync, send);
 
 function page(id: string, title: string, extra: Partial<Page> = {}): Page {
-  return { id, title, groupId: null, tags: [], blocks: [], arrows: [], created: 1, updated: 1, rev: 0, ...extra };
+  return { id, title, groupId: null, blocks: [], arrows: [], created: 1, updated: 1, rev: 0, ...extra };
 }
 
 /** Save the way the app does: with the revision last read from disk. */
@@ -66,14 +66,14 @@ describe('Wi-Fi sync', () => {
     useDevice('laptop');
     const imageId = await laptop.putImage(new Blob([new Uint8Array([1, 2, 3, 4])], { type: 'image/png' }));
     await save(laptop, page('a', 'Groundwater notes', {
-      groupId: 'g1', tags: ['research'],
+      groupId: 'g1',
       blocks: [{ id: 'b1', type: 'image', x: 0, y: 0, w: 10, h: 10, z: 1, imageId, aspect: 1 }],
     }));
 
     const r = await sync();
     expect(r.received).toBe(2);
     const all = await phone.loadAll();
-    expect(all.pages.map((p) => [p.title, p.groupId, p.tags])).toEqual([['Groundwater notes', 'g1', ['research']]]);
+    expect(all.pages.map((p) => [p.title, p.groupId])).toEqual([['Groundwater notes', 'g1']]);
     expect(all.groups).toEqual([{ id: 'g1', name: 'ML projects', color: 'teal', parentId: null }]);
     expect((await phone.sync.readImage(imageId))?.data).toBe((await laptop.sync.readImage(imageId))?.data);
 
@@ -108,6 +108,24 @@ describe('Wi-Fi sync', () => {
     expect(await titles(laptop)).toEqual(expected);
     expect(await titles(phone)).toEqual(expected);
     expect((await sync()).conflicts).toBe(0);
+  });
+
+  it('is not a conflict when both devices made the very same change (a list clearing itself at the end of its period)', async () => {
+    await save(laptop, page('a', 'Habits'));
+    await sync();
+    const cleared = (extra: object) => page('a', 'Habits', { blocks: [{ id: 'c', type: 'checklist', x: 0, y: 0, w: 200, h: 50, z: 1, items: [{ id: 'i', text: 'Water', done: false }], ...extra } as never] });
+    await save(laptop, cleared({ marker: 1 }));
+    await save(phone, cleared({ marker: 1 })); // identical content, different etags and times
+    const r = await sync();
+    expect(r.conflicts).toBe(0);
+    expect(await titles(laptop)).toEqual(['Habits']); // no "(conflicted copy)"
+    expect(await titles(phone)).toEqual(['Habits']);
+    expect((await sync()).sent).toBe(0); // and they agree afterwards
+    // a real difference still keeps both
+    await save(laptop, cleared({ marker: 2 }));
+    await save(phone, cleared({ marker: 3 }));
+    expect((await sync()).conflicts).toBe(1);
+    expect(await titles(phone)).toHaveLength(2);
   });
 
   it('syncs deletions both ways', async () => {
@@ -176,7 +194,7 @@ describe('Wi-Fi sync', () => {
   });
 
   it('reads a page sent by an older app version (no arrows field) without crashing', async () => {
-    const old = { id: 'old-page', etag: 'e1', deleted: false, title: 'From old phone', groupId: null, tags: [], blocks: [], created: 1, updated: 1 };
+    const old = { id: 'old-page', etag: 'e1', deleted: false, title: 'From old phone', groupId: null, blocks: [], created: 1, updated: 1 };
     const ok = await laptop.sync.applyRemoteIf('page', old as unknown as PageRecord, null);
     expect(ok).toBe(true);
     const loaded = await laptop.loadPage('old-page');
@@ -186,8 +204,8 @@ describe('Wi-Fi sync', () => {
   it('syncs an arrow and its edits between devices', async () => {
     await save(laptop, page('a', 'Diagram', {
       blocks: [
-        { id: 'b1', type: 'text', x: 0, y: 0, w: 100, h: 40, z: 1, html: '<p>One</p>' },
-        { id: 'b2', type: 'text', x: 300, y: 0, w: 100, h: 40, z: 2, html: '<p>Two</p>' },
+        { id: 'b1', type: 'note', style: 'text', x: 0, y: 0, w: 100, h: 40, z: 1, html: '<p>One</p>' },
+        { id: 'b2', type: 'note', style: 'text', x: 300, y: 0, w: 100, h: 40, z: 2, html: '<p>Two</p>' },
       ],
       arrows: [{ id: 'arr1', from: 'b1', to: 'b2', heads: 'one', style: 'solid', z: 1 }],
     }));
@@ -205,7 +223,7 @@ describe('Wi-Fi sync', () => {
     await save(laptop, page('a', 'Board', {
       blocks: [
         { id: 'f1', type: 'frame', x: 0, y: 0, w: 400, h: 300, z: 1, title: 'Ideas', color: 'teal', collapsed: false },
-        { id: 'b1', type: 'text', x: 10, y: 40, w: 100, h: 40, z: 2, html: '<p>One</p>', frameId: 'f1' },
+        { id: 'b1', type: 'note', style: 'text', x: 10, y: 40, w: 100, h: 40, z: 2, html: '<p>One</p>', frameId: 'f1' },
       ],
     }));
     await sync();
@@ -279,7 +297,7 @@ describe('Local saving with tombstones', () => {
     const upgraded = await device('upgraded');
 
     const all = await upgraded.loadAll();
-    expect(all.pages.map((p) => [p.title, p.groupId, p.tags, p.arrows, p.rev])).toEqual([['Written before sync existed', 'g', ['x'], [], 3]]);
+    expect(all.pages.map((p) => [p.title, p.groupId, p.arrows, p.rev])).toEqual([['Written before sync existed', 'g', [], 3]]);
     expect(all.groups).toEqual([{ id: 'g', name: 'Old group', color: 'moss', parentId: null }]);
     const meta = await upgraded.sync.listMeta('page');
     expect(meta[0].etag).toMatch(/^[0-9a-f]{18}$/);

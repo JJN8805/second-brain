@@ -1,4 +1,6 @@
-export type BlockType = 'text' | 'image' | 'checklist' | 'code' | 'table' | 'frame' | 'sticky' | 'audio' | 'pdf';
+/** Names of what can be added to a page: every box type, with the three styles of note named on their own ('text', 'sticky', 'code'). */
+export type AddKind = Exclude<BlockType, 'note'> | 'text' | 'sticky' | 'code';
+export type BlockType = 'note' | 'image' | 'checklist' | 'table' | 'frame' | 'audio' | 'pdf' | 'card';
 
 /** The muted colours offered for boxes, stickies and page cards. Their light and dark values are
  *  the `--n-*` tokens in styles.css; each has a matching `--n-*-ink` for text on top of it. */
@@ -20,18 +22,207 @@ interface BlockBase {
   /** Id of the frame directly containing this block, if any. Shared by every
    *  block type (including frames) so frames can nest inside frames. */
   frameId?: string | null;
+  /** Painted above the page's drawing instead of under it. Absent = under (how every page from before this looked). A frame's contents follow the frame. */
+  over?: boolean;
+  /** Pinned in place: it cannot be dragged, resized, nudged, aligned or deleted until unlocked. Absent = free. Older app versions ignore it. */
+  locked?: boolean;
+  /** How far toward you (positive) or away from you (negative) the box sits in the page's 3D view. Absent = follows the page's own stacking (a box behind another on the page is behind it in 3D); a number, even 0, is a depth the person chose. Only the 3D view uses it; older app versions ignore it. */
+  depth?: number;
+  /** Links from this box to other pages, cards or boxes (a frame is a box too). Absent = none. Stored in the page JSON, so they sync and older app versions ignore them. */
+  links?: BoxLink[];
   /** Background tint (a border for pictures). Absent or null = no colour. Frames use their own `color` instead. */
   tint?: NoteColor | null;
 }
 
-export interface TextBlock extends BlockBase {
-  type: 'text';
+/** Where a link leads: a page or card, and optionally one box (or frame) on it. */
+export interface BoxLink {
+  page: string;
+  block?: string;
+}
+
+/** Number formats a spreadsheet cell can show a value in. */
+export type NumberFormat = 'num' | 'int' | 'cur' | 'pct' | 'date';
+
+/** How one spreadsheet cell looks. Absent = "General", left for text and right for numbers. */
+export interface CellFormat {
+  b?: 1;
+  i?: 1;
+  /** Alignment. */
+  al?: 'l' | 'c' | 'r';
+  nf?: NumberFormat;
+  /** Decimal places for num, cur and pct. */
+  dec?: number;
+  bg?: NoteColor;
+}
+
+/**
+ * What turns a plain table into a spreadsheet: formulas in the cells (text starting with "=", worked out when shown), cell formats and
+ * column widths. Older app versions ignore it and show the cells as a table, formulas as text. Optional, so nothing before it changes.
+ */
+export interface CalcMeta {
+  /** This table is the whole page of a spreadsheet (a Workspace spreadsheet): the page opens as a spreadsheet, not a canvas. */
+  page?: true;
+  /** Formats by cell name ("B2"). */
+  fmt?: Record<string, CellFormat>;
+  /** Column widths in pixels by column number (0 = A). */
+  colW?: Record<string, number>;
+  /** How many of the first rows stay in view while scrolling. */
+  freeze?: number;
+}
+
+/** Marks a text box as the whole page of a document (a Workspace document): the page opens as a document, not a canvas. */
+export interface DocMeta {
+  page: true;
+  /** The paper size of the older Word-style layout; no longer used. */
+  size?: 'letter' | 'a4';
+  /** Notion-style page choices (see `lib/office/docLook.ts`); absent = the default. */
+  full?: true;
+  small?: true;
+  font?: 'serif' | 'mono';
+  /** This page IS a database: its properties and views (see `lib/office/database.ts`). Its rows are other pages that say `row`. */
+  db?: DatabaseDef;
+  /** This page is a row of the database page `row.db`: its property values. */
+  row?: RowMeta;
+  /** The page is locked: it can be read but not changed until it is unlocked (in the page menu). */
+  locked?: true;
+  /** This page is a sub-page of the page `parent` (shown inside it, and under it in the sidebar). */
+  parent?: string;
+  /** The content of the synced blocks that live on this page, by id (copies on other pages show and edit it). */
+  synced?: Record<string, string>;
+  /** Other names this page answers to: a [[link]] or an @ mention with one of them leads here (up to 10). */
+  aliases?: string[];
+  /** Properties of an ordinary script page (like the front matter of a note): a name and a value each (up to 30). Shown in the page's properties panel; a database that lists pages by a search reads them. */
+  props?: Record<string, PropValue>;
+}
+
+export type PropType = 'text' | 'number' | 'select' | 'multi' | 'date' | 'checkbox' | 'url' | 'relation' | 'rollup' | 'formula' | 'ai';
+export interface SelectOption {
+  id: string;
+  name: string;
+  color: string;
+}
+export type RollupFn = 'count' | 'sum' | 'avg' | 'min' | 'max' | 'checked';
+export interface PropDef {
+  id: string;
+  name: string;
+  type: PropType;
+  /** select / multi: the choices. */
+  options?: SelectOption[];
+  /** relation: the database page it points at. */
+  target?: string;
+  /** rollup: the relation property it follows, the property of the related rows it reads ('' = their title), and how it combines them. */
+  rel?: string;
+  of?: string;
+  fn?: RollupFn;
+  /** formula: text such as `=[Price]*[Qty]`. */
+  formula?: string;
+  /** ai: what to ask the local model about the row. */
+  prompt?: string;
+}
+export type PropValue = string | number | boolean | string[] | null;
+export type FilterOp = 'is' | 'isnot' | 'contains' | 'empty' | 'notempty' | 'gt' | 'lt' | 'checked' | 'unchecked' | 'before' | 'after';
+export interface DbFilter {
+  /** A property id, or 'title'. */
+  prop: string;
+  op: FilterOp;
+  value?: string;
+}
+export interface DbSort {
+  prop: string;
+  desc?: true;
+}
+export type ViewKind = 'table' | 'board' | 'calendar' | 'list' | 'gallery';
+export interface ViewDef {
+  id: string;
+  name: string;
+  kind: ViewKind;
+  filters: DbFilter[];
+  sorts: DbSort[];
+  /** board: the select property the columns are. */
+  group?: string;
+  /** calendar: the date property. */
+  date?: string;
+  /** Properties this view does not show. */
+  hide?: string[];
+}
+export interface RowTemplate {
+  id: string;
+  name: string;
+  values: Record<string, PropValue>;
+}
+export interface Automation {
+  id: string;
+  /** When this property becomes this value (an option id, 'true' for a checkbox)… */
+  when: string;
+  becomes: string;
+  /** …set this property to `set` ('today' for a date). */
+  then: string;
+  set: string;
+}
+export interface DatabaseDef {
+  props: PropDef[];
+  views: ViewDef[];
+  templates?: RowTemplate[];
+  auto?: Automation[];
+  /** A database over existing pages: its rows are the pages a search matches (the words of the search box), and a row's values are that page's properties. Absent = an ordinary database whose rows are its own pages. */
+  source?: { q: string };
+}
+export interface RowMeta {
+  db: string;
+  v: Record<string, PropValue>;
+}
+
+/**
+ * Marks a code note as the whole page of a script (a Workspace script): its `code` is the script in Fountain text, which any older
+ * version of the app simply shows as a plain code box. `format` says how it is laid out (screenplay, stage, tv, av, audio, manuscript).
+ */
+export interface ScriptMeta {
+  page: true;
+  format: 'screenplay' | 'tv' | 'stage' | 'av' | 'audio' | 'manuscript';
+}
+
+/** Left by a presentation slide made by an older version. Slides are no longer a feature: such a frame is shown as an ordinary frame, and this is kept so nothing stored is lost. */
+export interface SlideMeta {
+  /** What the speaker will say. */
+  notes?: string;
+  /** The slide's background. Absent = white. */
+  bg?: NoteColor | null;
+}
+
+/** How a note looks and what it holds: 'text' = a formatted text box, 'sticky' = a small coloured note, 'code' = plain monospace text. */
+export type NoteStyle = 'text' | 'sticky' | 'code';
+export const NOTE_STYLES: NoteStyle[] = ['text', 'sticky', 'code'];
+/**
+ * The one box for writing. `style` chooses the look: a text box (formatted text), a sticky (a small coloured note: its colour is the
+ * block's `tint`, fixed size, long text scrolls) or code (plain monospace text, kept in `code`; `html` is then empty). The other
+ * fields apply to the styles they make sense for (`fill` text, `doc` text). Pages written before this type existed have
+ * 'text', 'sticky' and 'code' boxes: they are turned into notes when read (lib/note.ts `legacyNote`).
+ */
+export interface NoteBlock extends BlockBase {
+  type: 'note';
+  style: NoteStyle;
   html: string;
+  /** The text of a code note. Absent for the other styles. */
+  code?: string;
   fill?: boolean;
+  /**
+   * An optional header row on a text box: its title, shown above the text with a fold arrow. Absent = no header; '' = a header with no title yet.
+   * On the 'text' and 'sticky' styles. Older app versions ignore it (they show the text without the header).
+   */
+  header?: string;
+  /** With a header: the box is folded down to just its header. */
+  folded?: boolean;
+  /** Set on the text of a Workspace document. */
+  doc?: DocMeta;
+  /** Set on the code of a Workspace script. */
+  script?: ScriptMeta;
 }
 export interface ImageBlock extends BlockBase {
   type: 'image';
+  /** The stored file: a picture or GIF, or (with `video`) a video. */
   imageId: string;
+  /** The stored file is a video, not a picture (a card's cover can be one). Absent = a picture. Older app versions would show it as a broken picture. */
+  video?: boolean;
   aspect: number;
   alt?: string;
   /** Text read from the picture by the OCR add-on, so search can find it. Absent = none. Older app versions ignore it. */
@@ -43,6 +234,47 @@ export interface ChecklistItem {
   id: string;
   text: string;
   done: boolean;
+  /** Optional notification (see lib/repeat.ts): a time of day, once on `date` or, on a repeating list, `offset` days into each period. */
+  remind?: ItemReminder;
+}
+export interface ItemReminder {
+  /** 'HH:MM', local time. */
+  time: string;
+  /** 'YYYY-MM-DD': fire once on that day. Absent = on every period of a repeating list. */
+  date?: string;
+  /** Repeating lists only: whole days after the period starts (0 = the first day). */
+  offset?: number;
+  /** With `date`: the reminder comes again, from that first day on (see lib/repeat.ts `occurrencesIn`). Absent = once. */
+  every?: ReminderEvery;
+}
+export type ReminderEvery = 'day' | 'weekdays' | 'week' | 'month' | 'year';
+/** One finished period of a repeating checklist: how much of it was done before it was cleared. */
+export interface PeriodEntry {
+  /** Which period (see lib/repeat.ts `boundaryOf`). */
+  k: number;
+  /** The day it began, 'YYYY-MM-DD'. */
+  start: string;
+  done: number;
+  total: number;
+  /** Ids of the items that were done, so an item's own streak can be told. */
+  ids: string[];
+}
+/**
+ * A checklist that clears itself at the end of every period, in a loop (see lib/repeat.ts). Absent = never clears on its own, and older
+ * app versions simply ignore it.
+ */
+export interface ChecklistRepeat {
+  every: 'days' | 'weeks' | 'months';
+  /** Every `n` days / weeks / months (1..365 days, 1..52 weeks, 1..24 months). */
+  n: number;
+  /** When the period ends and the list clears, 'HH:MM'. */
+  at: string;
+  /** The first day of period 0, 'YYYY-MM-DD'; every later period is counted from it. */
+  anchor: string;
+  /** The period the list's current ticks belong to. */
+  k: number;
+  /** The finished periods, oldest first (the newest 400 are kept). */
+  log: PeriodEntry[];
 }
 /**
  * Daily tracking for a checklist (see lib/attendance.ts). Absent = not tracked, and older app versions simply ignore it.
@@ -61,27 +293,25 @@ export interface ChecklistBlock extends BlockBase {
   type: 'checklist';
   items: ChecklistItem[];
   track?: ChecklistTrack;
-}
-export interface CodeBlock extends BlockBase {
-  type: 'code';
-  code: string;
+  repeat?: ChecklistRepeat;
+  /** The list the Reminders screen adds to (one per workspace). Absent on every other list. */
+  reminders?: true;
 }
 export interface TableBlock extends BlockBase {
   type: 'table';
   rows: string[][];
   /** Set on the summary table of an attendance page: the tracked checklist it is built from. Absent on ordinary tables. */
   attendance?: { pageId: string; blockId: string };
+  /** Set when the table is a spreadsheet (see CalcMeta). */
+  calc?: CalcMeta;
 }
 export interface FrameBlock extends BlockBase {
   type: 'frame';
   title: string;
   color: GroupColor | NoteColor;
   collapsed: boolean;
-}
-/** A small coloured note. Its colour is the block's `tint` (no tint = plain paper). Fixed size; long text scrolls. */
-export interface StickyBlock extends BlockBase {
-  type: 'sticky';
-  html: string;
+  /** Set by an older version when the frame was a slide of a presentation (no longer used). */
+  slide?: SlideMeta;
 }
 /** An audio clip (a file added or a recording). The bytes live in the file store under `fileId`, like pictures do. */
 export interface AudioBlock extends BlockBase {
@@ -100,7 +330,15 @@ export interface PdfBlock extends BlockBase {
   /** Number of pages, read when the file was added. */
   pages?: number;
 }
-export type Block = TextBlock | ImageBlock | ChecklistBlock | CodeBlock | TableBlock | FrameBlock | StickyBlock | AudioBlock | PdfBlock;
+/**
+ * A card shown on the page. The card itself (its picture, label and details) is its own item in the Cards gallery, not part of
+ * the page: this box only points at it by id, so deleting the box leaves the card, and one card can be shown on several pages.
+ */
+export interface CardBlock extends BlockBase {
+  type: 'card';
+  cardId: string;
+}
+export type Block = NoteBlock | ImageBlock | ChecklistBlock | TableBlock | FrameBlock | AudioBlock | PdfBlock | CardBlock;
 
 export type ArrowheadMode = 'none' | 'one' | 'both';
 export type LineStyle = 'solid' | 'dashed';
@@ -122,7 +360,17 @@ export interface Arrow {
 /** Freehand ink over the whole page, made with Excalidraw. `scene` is its JSON (the elements), and
  *  `preview` an SVG render of them that covers the box x/y/w/h in canvas pixels, so the canvas,
  *  thumbnails and exports never need to load Excalidraw. */
+/** The edges of a finite page. */
+export interface Sheet {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
 export interface PageDrawing {
+  /** The whole drawing sits behind every box (instead of in front of the ones not marked `over`). Absent = in front. */
+  behind?: boolean;
   scene: string;
   preview: string;
   x: number;
@@ -138,7 +386,6 @@ export interface Page {
   id: string;
   title: string;
   groupId: string | null;
-  tags: string[];
   blocks: Block[];
   arrows: Arrow[];
   /** Absent means 'page'. Templates and cards live in the same table and sync like pages but never show in the page library. */
@@ -149,6 +396,16 @@ export interface Page {
   color?: NoteColor | null;
   /** Absent when nothing is drawn on the page. */
   drawing?: PageDrawing | null;
+  /** The page's one rectangle (canvas coordinates) that every box stays inside. Absent or null = an infinite page (every page from before this existed). */
+  sheet?: Sheet | null;
+  /** The id of a stored picture shown as this page's cover in the library, instead of the automatic miniature. Absent or null = no cover. */
+  cover?: string | null;
+  /** One emoji or short mark shown beside the page's name (library, sidebar, switcher). Absent or null = none. Older app versions ignore it. */
+  icon?: string | null;
+  /** Put in the Archive: kept (stored, synced, backed up, pictures and all) but out of the library, search and counts. Absent = not archived. Older app versions ignore it. */
+  archived?: boolean;
+  /** The workspace this page belongs to (see lib/workspaces.ts). Absent = Main. Older app versions ignore it. */
+  workspace?: string;
   created: number;
   updated: number;
   /** Revision stored on disk. 0 means never saved. Used to detect edits from another window. */
@@ -164,6 +421,14 @@ export interface Group {
   color: GroupColor;
   /** The group this one is inside; null = top level. */
   parentId: string | null;
+  /** 'cards' = a folder or section of the Cards screen. Absent = an ordinary page group. Card folders are kept apart from page groups. */
+  scope?: 'cards' | 'workspaces';
+  /** The workspace a page group or card folder belongs to (absent = Main). Not used by workspace rows themselves. */
+  workspace?: string;
+  /** The id of a stored picture shown with a card folder or section (card folders only). Absent = none. Older app versions ignore it. */
+  cover?: string;
+  /** A few words about what this folder or section is for (card folders only). Absent = none. */
+  description?: string;
 }
 
 export type Filter =
@@ -171,10 +436,16 @@ export type Filter =
   | { kind: 'ungrouped' }
   | { kind: 'groups' }
   | { kind: 'group'; id: string }
-  | { kind: 'tags' }
   | { kind: 'cards' }
-  | { kind: 'tag'; tag: string }
   | { kind: 'trash' }
-  | { kind: 'templates' };
+  /** Pages and cards put away with Archive. */
+  | { kind: 'archive' }
+  /** Things to be told about at a time (the Reminders screen). */
+  | { kind: 'reminders' }
+  | { kind: 'templates' }
+  /** The Journal: the daily pages as a book. */
+  | { kind: 'journal' }
+  /** The full-page screen of an add-on (see `AddOnModule.View`), by the add-on's id. */
+  | { kind: 'addon'; id: string };
 
 export type SortKey = 'updated' | 'created' | 'title';

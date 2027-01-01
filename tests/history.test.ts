@@ -43,9 +43,9 @@ describe('snapshotsToDrop', () => {
 
 describe('isBlankPage and daysLeft', () => {
   it('knows an empty page', () => {
-    expect(isBlankPage({ title: '', tags: [], blocks: [], arrows: [] })).toBe(true);
-    expect(isBlankPage({ title: 'x', tags: [], blocks: [], arrows: [] })).toBe(false);
-    expect(isBlankPage({ title: '', tags: [], blocks: [{}], arrows: [] })).toBe(false);
+    expect(isBlankPage({ title: '', blocks: [], arrows: [] })).toBe(true);
+    expect(isBlankPage({ title: 'x', blocks: [], arrows: [] })).toBe(false);
+    expect(isBlankPage({ title: '', blocks: [{}], arrows: [] })).toBe(false);
   });
 
   it('counts the days before a trashed page is purged', () => {

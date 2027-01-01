@@ -1,7 +1,10 @@
 import { create } from 'zustand';
 import { ADDONS, isAddOnId } from './registry';
-import type { AddOnId, AddOnModule, BlockAction, CardPictureSource } from './types';
+import { buildProfile } from '../lib/features';
+import type { AddOnId, AddOnModule, BlockAction, CardPictureSource, PageAppView } from './types';
+import type { OfficeApp } from '../lib/office/app';
 import type { Block } from '../types';
+import type { Editor } from '@tiptap/react';
 import type { Command } from '../components/nav/commands';
 
 const KEY = 'addons.enabled';
@@ -49,9 +52,22 @@ async function load(id: AddOnId) {
   }
 }
 
+const OFFICE_DEFAULT_KEY = 'addons.workspaceDefaulted';
+
 /** At start-up: remembers which add-ons are on and loads them. */
 export async function loadAddons(storage: SettingsStore) {
-  const enabled = parseEnabled(await storage.getSetting(KEY).catch(() => null));
+  // Nothing saved yet (a first start): Workspace runs unless the build's profile leaves it out. A saved choice, even "none", always wins.
+  const raw = await storage.getSetting(KEY).catch(() => null);
+  let enabled: AddOnId[] = raw === null ? (buildProfile().workspace ? ['office'] : []) : parseEnabled(raw);
+  // A choice saved before Workspace ran by default (e.g. only AI and OCR on) never listed it, so it stayed hidden. Once, switch it on for such a copy
+  // (unless the build leaves it out); the marker is kept so turning it off afterwards is respected.
+  if (raw !== null && buildProfile().workspace && (await storage.getSetting(OFFICE_DEFAULT_KEY).catch(() => null)) === null) {
+    await storage.setSetting(OFFICE_DEFAULT_KEY, '1').catch(() => {});
+    if (!enabled.includes('office')) {
+      enabled = [...enabled, 'office'];
+      await storage.setSetting(KEY, JSON.stringify(enabled)).catch(() => {});
+    }
+  } else if (raw === null) await storage.setSetting(OFFICE_DEFAULT_KEY, '1').catch(() => {});
   useAddons.setState({ enabled });
   await Promise.all(enabled.map(load));
 }
@@ -70,12 +86,38 @@ export async function setAddonEnabled(id: AddOnId, on: boolean, storage: Setting
 
 export const openAddonPanel = (id: AddOnId | null) => useAddons.setState({ panel: id });
 
-const modules = () => Object.entries(useAddons.getState().loaded) as [AddOnId, AddOnModule][];
+/** The running add-ons, in the order of the registry (not the order they happened to finish loading), so the screens always list the same way. */
+const modules = () =>
+  (Object.entries(useAddons.getState().loaded) as [AddOnId, AddOnModule][]).sort((a, b) => ADDONS.findIndex((x) => x.id === a[0]) - ADDONS.findIndex((x) => x.id === b[0]));
 
 /** Buttons the running add-ons put on a box's hover bar. */
 export function blockActionsFor(block: Block, pageId: string): BlockAction[] {
   return modules().flatMap(([, m]) => m.blockActions?.(block, pageId) ?? []);
 }
+
+/** How a Workspace page of this kind is shown while the Workspace add-on runs (nothing when it is off: the page is then a canvas). */
+export function pageAppView(app: OfficeApp | null): PageAppView | undefined {
+  if (!app) return undefined;
+  return modules().map(([, m]) => m.pageApps?.[app]).find((v) => !!v);
+}
+
+/** The screens the running add-ons offer in the library sidebar. */
+export function addonScreens(): { id: AddOnId; label: string; icon: import('../components/ui/Icon').IconName }[] {
+  return modules().flatMap(([id, m]) => (m.navItem && m.View && (m.navVisible?.() ?? true) ? [{ id, label: m.navItem.label, icon: m.navItem.icon }] : []));
+}
+
+/** Where a question typed into "Search or ask" goes, if a running add-on can answer it. */
+export function askHandler(): ((question: string, opts?: { pageIds?: string[] }) => void) | undefined {
+  return modules().map(([, m]) => m.askHandler).find((h) => !!h);
+}
+
+/** Lets an add-on take the space pressed in an empty text box (as "Write with AI" does). */
+export function emptyTextSpace(editor: Editor): boolean {
+  return modules().some(([, m]) => m.onEmptyTextSpace?.(editor) === true);
+}
+
+/** Whether some running add-on uses the space key in an empty text box, so the empty box can say so. */
+export const hasEmptyTextSpace = (): boolean => modules().some(([, m]) => !!m.onEmptyTextSpace);
 
 /** Ways the running add-ons offer to give a card its picture. */
 export function cardPictureSources(): (CardPictureSource & { key: string })[] {

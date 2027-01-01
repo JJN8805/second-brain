@@ -3,6 +3,9 @@ import { applyColor } from '../../lib/colors';
 import { rememberStickyColor } from '../prefs';
 import { deepClone } from '../../lib/util';
 import { reconcile } from '../../lib/attendance';
+import { keepPageInside, SHEET_LANDSCAPE, SHEET_PORTRAIT, sheetForContent, taller, wider } from '../../lib/sheet';
+import { liveDrawing } from '../../lib/drawing';
+import { layoutKey, type TidyResult } from '../../lib/tidy';
 import { history } from '../history';
 import type { Draft } from 'immer';
 import { get, peekStorage, set } from './state';
@@ -24,7 +27,7 @@ export function bumpHistory() {
 /**
  * The one way pages change. `history` controls undo:
  * 'push' = its own undo step, { key } = merged with consecutive edits that share the key,
- * 'none' = not undoable (title, tags, measurements, live drag frames).
+ * 'none' = not undoable (title, measurements, live drag frames).
  */
 export function mutatePage(
   id: string,
@@ -38,6 +41,7 @@ export function mutatePage(
     const p = s.pages[id];
     if (!p) return;
     recipe(p);
+    keepPageInside(p as Page); // a finite page: no box is ever left outside its edges
     // A tracked checklist keeps today's record in line with its checks, in the same step (so undo restores both).
     for (const b of p.blocks) if (b.type === 'checklist' && b.track) reconcile(b as ChecklistBlock);
     if (opts.touch !== false) p.updated = Date.now();
@@ -49,7 +53,7 @@ export function mutatePage(
     bumpHistory();
   }
   markDirty(id);
-  if (after.blocks !== before.blocks && after.blocks.some((b) => b.type === 'checklist' && b.track)) refreshAttendanceSoon(id);
+  if (after.blocks !== before.blocks && after.blocks.some((b) => b.type === 'checklist' && (b.track || b.repeat))) refreshAttendanceSoon(id);
 }
 
 /** Replaces the page's drawing (null = nothing drawn). Excalidraw keeps its own undo while draw mode is open. */
@@ -57,7 +61,79 @@ export function setPageDrawing(pageId: string, drawing: PageDrawing | null) {
   mutatePage(
     pageId,
     (p) => {
-      p.drawing = drawing;
+      // Drawing again keeps where the drawing sits (behind the boxes or not); erasing it forgets that.
+      p.drawing = drawing && p.drawing?.behind ? { ...drawing, behind: true } : drawing;
+    },
+    { history: 'none' },
+  );
+}
+
+/** Puts the page's drawing behind every box (true) or in front of the boxes that are not marked as over it (false). */
+export function setDrawingBehind(pageId: string, behind: boolean) {
+  const d = get().pages[pageId]?.drawing;
+  if (!d || !!d.behind === behind) return;
+  mutatePage(
+    pageId,
+    (p) => {
+      if (!p.drawing) return;
+      if (behind) p.drawing.behind = true;
+      else delete p.drawing.behind;
+    },
+    { history: 'none' },
+  );
+}
+
+export type PageSize = 'portrait' | 'landscape' | 'infinite';
+
+/**
+ * Changes a page's size. A finite page keeps its top-left corner when it turns portrait/landscape; one made finite from an infinite
+ * page is grown to hold everything already on it (so nothing moves). Making a page infinite just removes the edges.
+ * Not an undo step (the undo history is about boxes), but it saves and syncs like any page change.
+ */
+export function setPageSize(pageId: string, size: PageSize) {
+  mutatePage(
+    pageId,
+    (p) => {
+      if (size === 'infinite') {
+        p.sheet = null;
+        return;
+      }
+      const base = size === 'portrait' ? SHEET_PORTRAIT : SHEET_LANDSCAPE;
+      const ink = liveDrawing(p.drawing as PageDrawing | null | undefined);
+      p.sheet = sheetForContent(ink ? [...p.blocks, ink] : p.blocks, { ...base, x: p.sheet?.x ?? 0, y: p.sheet?.y ?? 0 });
+    },
+    { history: 'none' },
+  );
+}
+
+/**
+ * Applies a tidy proposal (lib/tidy.ts) as ONE undo step. Refuses, and changes nothing, when the page's layout is no longer the one
+ * the proposal was worked out from (the page was edited while it was on show).
+ */
+export function applyTidy(pageId: string, result: TidyResult): 'applied' | 'stale' | 'nothing' {
+  const page = get().pages[pageId];
+  if (!page) return 'stale';
+  if (!result.changed) return 'nothing';
+  if (layoutKey(page.blocks) !== result.basis) return 'stale';
+  mutatePage(pageId, (p) => {
+    for (const b of p.blocks) {
+      const m = result.moves.get(b.id);
+      if (!m || b.locked) continue; // a proposal made before the box was locked must not move it
+      b.x = m.x;
+      b.y = m.y;
+      if (m.w !== undefined) b.w = m.w;
+    }
+    if (result.sheet) p.sheet = result.sheet;
+  });
+  return 'applied';
+}
+
+/** Gives a finite page more room below or to the right. Nothing on it moves. */
+export function growPage(pageId: string, direction: 'down' | 'right') {
+  mutatePage(
+    pageId,
+    (p) => {
+      if (p.sheet) p.sheet = direction === 'down' ? taller(p.sheet) : wider(p.sheet);
     },
     { history: 'none' },
   );
@@ -71,7 +147,7 @@ export function setColor(pageId: string, ids: readonly string[], color: NoteColo
   if (!applyColor(deepClone(page.blocks) as Block[], ids, color)) return;
   mutatePage(pageId, (p) => void applyColor(p.blocks as Block[], ids, color));
   // The next sticky starts with the colour last picked for a sticky.
-  if (color && page.blocks.some((b) => b.type === 'sticky' && ids.includes(b.id))) rememberStickyColor(color, peekStorage());
+  if (color && page.blocks.some((b) => b.type === 'note' && b.style === 'sticky' && ids.includes(b.id))) rememberStickyColor(color, peekStorage());
 }
 
 /** The colour of the page's card in the library. Not part of the canvas undo history. */

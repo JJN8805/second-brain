@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { closeNav } from '../../store/nav';
 import { useNotes } from '../../store/notes';
 import { outgoingLinks, outline } from '../../lib/links';
-import { navigate } from '../../lib/route';
+import { openWikiLink } from '../../store/wikiLinks';
 
 /** The headings and frames of the open page, and the pages it links to. Click one to jump there. */
 export function OutlinePanel({ pageId }: { pageId: string }) {
@@ -52,10 +52,10 @@ export function OutlinePanel({ pageId }: { pageId: string }) {
                     className="outline-item"
                     onClick={() => {
                       closeNav();
-                      navigate({ name: 'page', id: l.page!.id });
+                      void openWikiLink(l.heading ? `${l.page!.title}#${l.heading}` : l.block ? `${l.page!.title}#^${l.block}` : l.page!.title);
                     }}
                   >
-                    {l.page.title || 'Untitled'}
+                    {l.page.title || 'Untitled'}{l.heading ? ` › ${l.heading}` : ''}{l.block ? ' › a box' : ''}
                   </button>
                 ) : (
                   <span className="outline-missing">{l.title} (no such page)</span>

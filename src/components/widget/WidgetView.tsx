@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { isStyle, kindClass } from '../../lib/note';
 import type { CSSProperties } from 'react';
 import { useNotes } from '../../store/notes';
 import { blockText, BLOCK_LABEL } from '../../lib/util';
@@ -58,8 +59,8 @@ export function WidgetView({ pageId, blockId }: { pageId: string; blockId: strin
           <Icon name="layer" size={14} />
         </button>
         {!gone && (
-          <button className="widget-btn" aria-label="Open in Canvas Notes" title="Open in Canvas Notes" onClick={() => void requestOpenPage(pageId)}>
-            <Icon name="export" size={14} />
+          <button className="widget-btn" aria-label="Open in Second Brain" title="Open in Second Brain" onClick={() => void requestOpenPage(pageId)}>
+            <Icon name="open" size={14} />
           </button>
         )}
         <button className="widget-btn" aria-label="Remove from desktop" title="Remove from desktop" onClick={() => void unpinWidget(id)}>
@@ -71,7 +72,7 @@ export function WidgetView({ pageId, blockId }: { pageId: string; blockId: strin
           <p className="widget-gone">{page ? 'This box was deleted.' : 'This page was deleted.'} Remove the widget with the × above.</p>
         ) : block ? (
           <CanvasCtx.Provider value={soloCtx(pageId)}>
-            <div className={`block b-${block.type}${block.type === 'text' && block.fill ? ' fill' : ''}`} data-id={block.id} aria-label={blockText(block).slice(0, 40)}>
+            <div className={`block b-${kindClass(block)}${isStyle(block, 'text') && block.fill ? ' fill' : ''}`} data-id={block.id} aria-label={blockText(block).slice(0, 40)}>
               <BlockBody block={block} />
             </div>
           </CanvasCtx.Provider>
