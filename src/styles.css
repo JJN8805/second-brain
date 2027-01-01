@@ -2595,3 +2595,4 @@ span.note-title { display: flex; align-items: center; overflow: hidden; white-sp
   .db-board { scroll-snap-type: x proximity; }
   .db-col { flex-basis: 82vw; scroll-snap-align: start; }
 }
+.db-col-head > .db-chip:not([style*="background"]) { color: var(--ink); background: var(--hover); }
